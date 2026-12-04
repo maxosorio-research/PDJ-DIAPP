@@ -1,0 +1,28 @@
+# El repositorio es público: funciona como lista de permitidos.
+# Solo se versiona código, configuración, documentación y datos sintéticos.
+*
+!*/
+!.gitignore
+!.env.example
+!README.md
+!pyproject.toml
+!requirements*.txt
+!*.py
+!*.md
+!*.yaml
+!*.toml
+!*.sql
+!*.cmd
+!*.ps1
+!datos_ejemplo/*.xlsx
+
+# Nunca, aunque coincidan con lo anterior.
+.venv/
+__pycache__/
+datos_piloto/
+datos_locales*/
+_archivo/
+DIAPP-*/
+*.sqlite*
+.env
+.claude/
