@@ -1,6 +1,10 @@
+from contextlib import redirect_stdout
+import io
 import unittest
+from unittest import mock
 
 from revisaia import config
+from revisaia.cli import main
 from revisaia.ingesta import daily, ingest
 from tests.ayuda import BaseTemporal, planilla
 
@@ -13,7 +17,8 @@ class IngestaTest(BaseTemporal):
         self.assertEqual(self.scalar("SELECT count(*) FROM filas"), 20)
         self.assertEqual(self.scalar("SELECT count(*) FROM filas WHERE ia='Pendiente'"), 20)
         self.assertEqual(self.scalar(
-            "SELECT count(*) FROM alertas WHERE control='fecha_posterior.v1'"), 8)
+            "SELECT count(*) FROM alertas WHERE control='C04.v1'"), 8)
+        self.assertEqual(self.scalar("SELECT count(*) FROM alertas"), 8)
         [lote] = [r["hash"] for r in self.db.execute("SELECT hash FROM lotes")]
         self.assertEqual((self.tmp / "bronze" / lote / "original.xlsx").read_bytes(), MUESTRA)
         lineas = (self.tmp / "bronze" / lote / "filas.jsonl").read_text(encoding="utf-8").splitlines()
@@ -36,7 +41,7 @@ class IngestaTest(BaseTemporal):
         ingest(self.db, "fecha.xlsx", datos)
         fila = self.db.execute("SELECT fecha FROM filas").fetchone()
         self.assertIsNone(fila["fecha"])
-        self.assertEqual(self.scalar("SELECT control FROM alertas"), "fecha_gestion.v1")
+        self.assertEqual(self.scalar("SELECT control FROM alertas"), "C02.v1")
 
     def test_sin_glosa_no_se_deriva_a_ia(self):
         datos = planilla(["ID", "OBSERVACION", "FECHA GESTION"],
@@ -48,6 +53,85 @@ class IngestaTest(BaseTemporal):
         with self.assertRaises(ValueError):
             ingest(self.db, "incompleta.xlsx", planilla(["ID", "OTRA"], [["X-1", "dato"]]))
         self.assertEqual(self.scalar("SELECT count(*) FROM lotes"), 0)
+
+
+ENCABEZADOS_CINJ = ["ID", "COMPETENCIA", "APERCIBIMIENTO 1", "APERCIBIMIENTO 2",
+                    "APERCIBIMIENTO 3", "APERCIBIMIENTO 4", "NOTIFICADOR", "ÚLT. CÓD. CERTIF.",
+                    "GLOSA CÓDIGO CERTIFICACIÓN", "OBSERVACIÓN", "FECHA ÚLTIMA CERTIFICACIÓN",
+                    "FECHA INCORPORACIÓN", "ZONA"]
+
+
+def fila_cinj(ident, notificador, codigo="D2", aper=None,
+              observacion="Resolución de 29-05-2026, casa blanca."):
+    return [ident, "PENAL", aper, None, None, None, notificador, codigo,
+            "Notificación efectuada", observacion, "03-06-2026", "01-06-2026", "ZONA 3"]
+
+
+class TreceColumnasTest(BaseTemporal):
+    def test_lee_las_trece_columnas(self):
+        ingest(self.db, "cinj.xlsx", planilla(ENCABEZADOS_CINJ, [
+            fila_cinj("C-1", "Ana Pérez", " e1 ", "ART. 26 CPP")]))
+        self.assertEqual(self.scalar("SELECT count(*) FROM alertas"), 0)
+        fila = self.db.execute("SELECT * FROM filas").fetchone()
+        self.assertEqual((fila["competencia"], fila["codigo"], fila["apercibimientos"], fila["fecha"],
+                          fila["fecha_incorporacion"], fila["zona"]),
+                         ("PENAL", "E1", '["ART. 26 CPP"]', "2026-06-03", "2026-06-01", "ZONA 3"))
+
+    def test_el_nombre_del_notificador_no_se_guarda(self):
+        ingest(self.db, "cinj.xlsx", planilla(ENCABEZADOS_CINJ, [
+            fila_cinj("C-1", "Ana Pérez"), fila_cinj("C-2", "ANA PEREZ"), fila_cinj("C-3", "Luis Soto")]))
+        codigos = [r["notificador"] for r in self.db.execute("SELECT notificador FROM filas ORDER BY id")]
+        self.assertRegex(codigos[0], r"^N-[0-9A-F]{10}$")
+        self.assertEqual(codigos[0], codigos[1], "tildes y mayúsculas no cambian el código")
+        self.assertNotEqual(codigos[0], codigos[2])
+        [lote] = [r["hash"] for r in self.db.execute("SELECT hash FROM lotes")]
+        bronze = (self.tmp / "bronze" / lote / "filas.jsonl").read_text(encoding="utf-8")
+        for nombre in ("Ana", "ANA", "Luis"):
+            self.assertNotIn(nombre, bronze)
+        volcado = "\n".join(self.db.iterdump())
+        self.assertNotIn("Pérez", volcado)
+        self.assertNotIn("Soto", volcado)
+
+    def test_la_alerta_se_rastrea_hasta_hoja_fila_regla_y_version(self):
+        ingest(self.db, "cinj.xlsx", planilla(ENCABEZADOS_CINJ, [
+            fila_cinj("C-1", "Ana Pérez"), fila_cinj("C-2", "Ana Pérez", "D11")]))
+        [alerta] = self.db.execute("""SELECT l.hoja, f.fila, f.certificacion, a.regla, a.version,
+            a.control, a.metodo, a.campo, a.evidencia FROM alertas a JOIN filas f ON f.id=a.registro
+            JOIN lotes l ON l.hash=f.lote""").fetchall()
+        self.assertEqual(tuple(alerta), ("Sheet", 3, "C-2", "R02", 1, "R02.v1", "D", "codigo", "D11"))
+
+    def test_cambio_de_clave_rechaza_el_lote(self):
+        ingest(self.db, "a.xlsx", planilla(ENCABEZADOS_CINJ, [fila_cinj("C-1", "Ana Pérez")]))
+        (self.tmp / ".env").write_text("REVISAIA_CLAVE_SEUDONIMO=otra\n", encoding="utf-8")
+        with self.assertRaisesRegex(ValueError, "clave de seudonimización"):
+            ingest(self.db, "b.xlsx", planilla(ENCABEZADOS_CINJ, [fila_cinj("C-2", "Ana Pérez")]))
+        self.assertEqual(self.scalar("SELECT count(*) FROM lotes"), 1)
+
+    def test_catalogo_con_error_rechaza_sin_importar(self):
+        malo = self.tmp / "reglas.toml"
+        malo.write_text("[R02]\nnombre = 'sin versión'\n", encoding="utf-8")
+        with mock.patch.object(config, "REGLAS", malo), self.assertRaises(ValueError):
+            ingest(self.db, "cinj.xlsx", planilla(ENCABEZADOS_CINJ, [fila_cinj("C-1", "Ana")]))
+        self.assertEqual(self.scalar("SELECT count(*) FROM lotes"), 0)
+
+
+class ComandoImportarTest(BaseTemporal):
+    def test_archivo_danado_queda_registrado_como_rechazado(self):
+        roto = self.tmp / "roto.xlsx"
+        roto.write_bytes(b"no es un zip")
+        salida = io.StringIO()
+        with redirect_stdout(salida), self.assertRaises(SystemExit) as fin:
+            main(["importar", str(roto)])
+        self.assertEqual(fin.exception.code, 1)
+        self.assertIn("Rechazado", salida.getvalue())
+        self.assertEqual(self.scalar("SELECT detalle FROM ingestas WHERE estado='Rechazado'"),
+                         "File is not a zip file")
+
+    def test_muestra_importada_por_comando(self):
+        salida = io.StringIO()
+        with redirect_stdout(salida):
+            main(["importar", str(config.MUESTRA)])
+        self.assertEqual(salida.getvalue().strip(), "Importado")
 
 
 class DiarioTest(BaseTemporal):

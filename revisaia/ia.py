@@ -11,6 +11,8 @@ from revisaia.almacenamiento import add_alert
 
 PROMPT_VERSION = "coherencia-2"
 MAX_INTENTOS = 3
+# Regla C01 del catálogo. La pauta usada queda en filas.pauta.
+ORIGEN = dict(regla="C01", metodo="IA", campo="observacion")
 
 
 class Dictamen(BaseModel):
@@ -68,7 +70,7 @@ def process_ai(db, model, limit=0):
                 if exhausted:
                     add_alert(db, row["id"], "sin_dictamen", type(exc).__name__,
                               f"El modelo no entregó un dictamen válido en {MAX_INTENTOS} intentos. "
-                              "Revisar manualmente.")
+                              "Revisar manualmente.", **ORIGEN)
             counts["Sin dictamen" if exhausted else "Errores pendientes"] += 1
             if isinstance(exc, OSError):
                 break
@@ -79,6 +81,7 @@ def process_ai(db, model, limit=0):
                                                    row["id"])).rowcount
             if updated:
                 if verdict.resultado != "coherente":
-                    add_alert(db, row["id"], verdict.resultado, verdict.evidencia, verdict.motivo)
+                    add_alert(db, row["id"], verdict.resultado, verdict.evidencia, verdict.motivo,
+                              **ORIGEN)
                 counts["Completadas"] += 1
     return dict(counts)

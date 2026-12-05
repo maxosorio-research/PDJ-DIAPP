@@ -62,7 +62,7 @@ def extract_dates(text):
         add(match, match.group(1), match.group(2), match.group(3))
     words = re.compile(
         r"(?<!\d)([0-3]?\d)\s+de\s+(" + "|".join(MONTHS) +
-        r")\s+(?:de\s+)?((?:19|20)\d{2})(?!\d)", re.IGNORECASE)
+        r")\s+(?:del?\s+)?((?:19|20)\d{2})(?!\d)", re.IGNORECASE)
     for match in words.finditer(source):
         add(match, match.group(3), MONTHS[match.group(2).casefold()], match.group(1))
     return sorted(found, key=lambda item: item["inicio"])

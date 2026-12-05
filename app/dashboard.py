@@ -4,19 +4,32 @@ from revisaia.almacenamiento import connect
 from revisaia.config import MODEL
 from revisaia.ia import process_ai
 from revisaia.ingesta import INGEST_ERRORS, ingest, reject
+from revisaia.reglas import cargar
 
 st.set_page_config(page_title="RevisaIA · CINJ", layout="wide")
 st.title("RevisaIA")
 page = st.radio("Vista", ["Resumen", "Ingestas", "Bandeja", "Análisis"], horizontal=True)
+try:
+    RULE_NAMES = {d.id: d.nombre for d in cargar()}
+except (OSError, ValueError) as exc:
+    RULE_NAMES = {}
+    st.warning(f"El catálogo de reglas tiene un error y las importaciones se rechazarán: {exc}")
+RULE_NAMES["C01"] = "Coherencia entre glosa y observación (IA)"
 
 
 def table(db, sql, params=()):
     return [dict(row) for row in db.execute(sql, params)]
 
 
+def rule_label(alert):
+    name = RULE_NAMES.get(alert["regla"], "")
+    return f"{alert['control']} · {name}" if name else alert["control"]
+
+
 with closing(connect()) as db:
     if page == "Ingestas":
-        uploaded = st.file_uploader("Excel anonimizado de certificaciones", type=["xlsx"])
+        uploaded = st.file_uploader("Excel de certificaciones (el notificador se seudonimiza al importar)",
+                                    type=["xlsx"])
         if st.button("Importar lote", disabled=uploaded is None):
             try:
                 st.success(ingest(db, uploaded.name, uploaded.getvalue()))
@@ -54,9 +67,16 @@ with closing(connect()) as db:
             if not alerts:
                 st.info("Sin alertas en este estado.")
                 st.stop()
-            case = st.selectbox("Alerta", alerts, format_func=lambda x: f"Fila {x['fila']} · {x['certificacion']} · {x['control']}")
-            for field in ("glosa","observacion","evidencia","motivo"):
-                st.text(f"{field.capitalize()} · {case[field]}")
+            case = st.selectbox("Alerta", alerts, format_func=lambda x: f"Fila {x['fila']} · {x['certificacion']} · {rule_label(x)}")
+            st.caption(" · ".join(str(v) for v in (
+                rule_label(case), f"método {case['metodo']}" if case["metodo"] else None,
+                case["severidad"], f"campo {case['campo']}" if case["campo"] else None) if v))
+            for field, label in (("competencia", "Competencia"), ("codigo", "Código"),
+                                 ("notificador", "Notificador"), ("glosa", "Glosa"),
+                                 ("observacion", "Observación"), ("evidencia", "Evidencia"),
+                                 ("motivo", "Motivo")):
+                if case[field] is not None:
+                    st.text(f"{label} · {case[field]}")
             with st.form(f"resolver-{case['id']}"):
                 state = st.selectbox("Resolución", ["Confirmada","Descartada","Reclasificada"])
                 reviewer = st.text_input("Identificador del revisor")
@@ -72,12 +92,12 @@ with closing(connect()) as db:
             st.dataframe(table(db, "SELECT fecha,estado,revisor,motivo FROM decisiones WHERE alerta=? ORDER BY id DESC",
                                (case["id"],)))
         else:
-            st.subheader("Alertas por control y resolución")
-            summary = table(db, """SELECT control,estado,count(*) AS cantidad FROM bandeja
-                WHERE lote=? GROUP BY control,estado ORDER BY cantidad DESC""", params)
+            st.subheader("Alertas por regla y resolución")
+            summary = table(db, """SELECT coalesce(regla,control) AS regla,estado,count(*) AS cantidad
+                FROM bandeja WHERE lote=? GROUP BY 1,2 ORDER BY cantidad DESC""", params)
             if summary:
-                st.bar_chart(summary, x="control", y="cantidad", color="estado",
-                             x_label="Control", y_label="Alertas")
+                st.bar_chart(summary, x="regla", y="cantidad", color="estado",
+                             x_label="Regla", y_label="Alertas")
                 st.dataframe(summary)
             else:
                 st.info("Este lote todavía no tiene alertas.")

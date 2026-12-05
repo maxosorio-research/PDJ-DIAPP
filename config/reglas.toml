@@ -1,0 +1,91 @@
+# Catálogo de reglas de RevisaIA.
+#
+# Cada tabla es una regla; su implementación está en revisaia/reglas/. Los parámetros se pueden
+# ajustar aquí sin tocar el código. Al cambiar un parámetro o el criterio de una regla, suba su
+# versión: cada alerta guarda la versión que la generó.
+#
+#   metodo     D (determinística), T (patrones de texto) o IA
+#   severidad  advertencia o bloqueo. Todas son advertencias hasta que el CINJ defina cuáles
+#              bloquean (pregunta P4 del plan).
+#   campo      columna de la planilla en la que está el error
+#   activa     false desactiva la regla sin borrarla
+#
+# Compruebe el catálogo con:  .\.venv\Scripts\python -m revisaia reglas
+
+[comun]
+# Tramitación positiva: códigos que comienzan con estas letras.
+prefijos_positivos = ["D", "E"]
+
+[R02]
+nombre = "Código D11 o D12 en materia penal"
+version = 1
+metodo = "D"
+severidad = "advertencia"
+campo = "codigo"
+codigos = ["D11", "D12"]
+competencias = ["penal"]
+
+[R03]
+nombre = "Observación incompleta"
+version = 1
+metodo = "D"
+severidad = "advertencia"
+campo = "observacion"
+excluir_codigos = ["F2", "F3", "F4", "F5"]
+# Palabras de tres o más letras que debe tener la observación.
+minimo_palabras = 1
+
+[R04]
+nombre = "Apercibimiento 26 faltante o improcedente"
+version = 1
+metodo = "D"
+severidad = "advertencia"
+campo = "apercibimientos"
+competencias = ["penal"]
+codigos_con_apercibimiento = ["E1", "E2", "E3"]
+# Cómo se reconoce el apercibimiento 26 en las columnas APERCIBIMIENTO 1 a 4.
+patron_apercibimiento = '(?<!\d)26(?!\d)'
+
+[R05]
+nombre = "Fecha escrita con «/»"
+version = 1
+metodo = "T"
+severidad = "advertencia"
+campo = "observacion"
+patron = '(?<!\d)\d{1,2}/\d{1,2}(?:/\d{2,4})?(?!\d)'
+
+[R07]
+nombre = "Fecha igual o posterior a la incorporación"
+version = 1
+metodo = "D"
+severidad = "advertencia"
+campo = "observacion"
+
+[R08]
+nombre = "Fecha con 10 o más años de antigüedad"
+version = 1
+metodo = "D"
+severidad = "advertencia"
+campo = "observacion"
+anios = 10
+
+[C02]
+nombre = "Fecha de certificación ausente o inválida"
+version = 1
+metodo = "D"
+severidad = "advertencia"
+campo = "fecha"
+
+[C03]
+nombre = "Fecha inexistente en la observación"
+version = 1
+metodo = "D"
+severidad = "advertencia"
+campo = "observacion"
+
+[C04]
+nombre = "Fecha posterior a la certificación (respaldo de R07)"
+version = 1
+metodo = "D"
+severidad = "advertencia"
+campo = "observacion"

@@ -27,6 +27,10 @@ class ExtractDatesTest(unittest.TestCase):
         self.assertEqual([d["fecha"] for d in extract_dates(texto)],
                          ["2025-11-15", "2025-11-08", "2025-11-06"])
 
+    def test_acepta_del_antes_del_anio(self):
+        texto = "Resolución del 27 de Mayo del 2026 y del 29 de mayo 2026."
+        self.assertEqual([d["fecha"] for d in extract_dates(texto)], ["2026-05-27", "2026-05-29"])
+
     def test_fecha_imposible_se_informa_sin_valor(self):
         [encontrada] = extract_dates("Resolución del 31-02-2025")
         self.assertEqual(encontrada["texto"], "31-02-2025")

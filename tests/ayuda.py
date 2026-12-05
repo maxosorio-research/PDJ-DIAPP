@@ -1,5 +1,6 @@
 """Utilidades compartidas: base temporal aislada y planillas sintéticas en memoria."""
 from io import BytesIO
+import os
 from pathlib import Path
 import shutil
 import tempfile
@@ -10,17 +11,28 @@ from openpyxl import Workbook
 
 from revisaia import config
 from revisaia.almacenamiento import connect
+from revisaia.seudonimo import VARIABLE
 
 
-class BaseTemporal(unittest.TestCase):
-    """Cada prueba usa su propia carpeta de datos; nunca toca datos_piloto."""
+class CarpetaTemporal(unittest.TestCase):
+    """Carpeta de datos y .env propios: nunca toca datos_piloto ni la clave del proyecto."""
 
     def setUp(self):
         self.tmp = Path(tempfile.mkdtemp(prefix="revisaia-prueba-"))
         self.addCleanup(shutil.rmtree, self.tmp, ignore_errors=True)
-        patcher = mock.patch.object(config, "DATA", self.tmp)
-        patcher.start()
-        self.addCleanup(patcher.stop)
+        entorno = {k: v for k, v in os.environ.items() if k != VARIABLE}
+        for patcher in (mock.patch.object(config, "DATA", self.tmp),
+                        mock.patch.object(config, "ENV", self.tmp / ".env"),
+                        mock.patch.dict(os.environ, entorno, clear=True)):
+            patcher.start()
+            self.addCleanup(patcher.stop)
+
+
+class BaseTemporal(CarpetaTemporal):
+    """Además abre una base SQLite vacía en la carpeta temporal."""
+
+    def setUp(self):
+        super().setUp()
         self.db = connect()
         self.addCleanup(self.db.close)
 

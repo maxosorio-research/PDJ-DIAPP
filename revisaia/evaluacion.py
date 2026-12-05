@@ -14,7 +14,7 @@ def evaluate(db, path):
     finally:
         book.close()
     rows = db.execute("""SELECT f.*, EXISTS(SELECT 1 FROM alertas a WHERE
-        a.registro=f.id AND a.control='fecha_posterior.v1') posterior
+        a.registro=f.id AND a.regla='C04') posterior
         FROM filas f WHERE f.lote=?""", (digest,)).fetchall()
     if len(rows) != len(reference) or {r["certificacion"] for r in rows} != set(reference):
         raise ValueError("La muestra importada debe corresponder a la pauta")
