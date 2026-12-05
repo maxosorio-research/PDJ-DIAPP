@@ -11,7 +11,7 @@ from zipfile import BadZipFile
 from openpyxl import load_workbook
 
 from revisaia import config, reglas
-from revisaia.almacenamiento import add_finding
+from revisaia.almacenamiento import add_finding, add_query
 from revisaia.fechas import header_key, iso
 from revisaia.modelos import Certificacion
 from revisaia.seudonimo import clave, huella, seudonimo
@@ -142,8 +142,11 @@ def ingest(db, name, data, catalogo=None):
                     "Pendiente" if selected else "No evaluable", c.competencia, c.codigo,
                     None if c.apercibimientos is None else json.dumps(c.apercibimientos, ensure_ascii=False),
                     c.notificador, c.fecha_incorporacion, c.zona)).lastrowid
-                for hallazgo in reglas.aplicar(c, catalogo):
+                revision = reglas.aplicar(c, catalogo)
+                for hallazgo in revision.hallazgos:
                     add_finding(db, row, hallazgo)
+                for consulta in revision.consultas:
+                    add_query(db, row, consulta)
             state = "Importado"
         db.execute("INSERT INTO ingestas(archivo,estado,detalle) VALUES(?,?,?)", (name,state,digest))
     return state

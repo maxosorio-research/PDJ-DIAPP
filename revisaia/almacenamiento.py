@@ -1,4 +1,4 @@
-"""Base SQLite local: esquema, conexión, migraciones y registro de alertas."""
+"""Base SQLite local: esquema, conexión, migraciones, alertas y consultas a la IA."""
 import sqlite3
 
 from revisaia import config
@@ -25,6 +25,12 @@ CREATE TABLE IF NOT EXISTS decisiones(id INTEGER PRIMARY KEY, alerta INTEGER REF
 CREATE INDEX IF NOT EXISTS decisiones_alerta ON decisiones(alerta,id);
 CREATE TABLE IF NOT EXISTS ingestas(id INTEGER PRIMARY KEY, archivo TEXT, estado TEXT,
  detalle TEXT, fecha TEXT DEFAULT CURRENT_TIMESTAMP);
+CREATE TABLE IF NOT EXISTS consultas(id INTEGER PRIMARY KEY, registro INTEGER NOT NULL
+ REFERENCES filas, regla TEXT NOT NULL, version INTEGER NOT NULL, severidad TEXT, campo TEXT,
+ evidencia TEXT, motivo TEXT, criterio TEXT, estado TEXT NOT NULL DEFAULT 'Pendiente',
+ intentos INTEGER NOT NULL DEFAULT 0, modelo TEXT, pauta TEXT, detalle TEXT,
+ UNIQUE(registro,regla,version));
+CREATE INDEX IF NOT EXISTS consultas_estado ON consultas(estado,id);
 """
 
 # Columnas agregadas después de la primera versión: las bases anteriores las reciben al conectar.
@@ -94,3 +100,11 @@ def add_alert(db, row, control, evidence, reason, regla=None, version=None, meto
 def add_finding(db, row, hallazgo):
     add_alert(db, row, hallazgo.control, hallazgo.evidencia, hallazgo.motivo, hallazgo.regla,
               hallazgo.version, hallazgo.metodo, hallazgo.severidad, hallazgo.campo)
+
+
+def add_query(db, row, consulta):
+    """Deja pendiente para la IA un caso que los términos de una regla no resolvieron."""
+    db.execute("""INSERT INTO consultas(registro,regla,version,severidad,campo,evidencia,motivo,
+        criterio) VALUES(?,?,?,?,?,?,?,?)""",
+               (row, consulta.regla, consulta.version, consulta.severidad, consulta.campo,
+                consulta.evidencia, consulta.motivo, consulta.criterio))

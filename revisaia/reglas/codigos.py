@@ -1,8 +1,28 @@
 """Reglas sobre el código de certificación, la competencia y los apercibimientos."""
 import re
 
-from revisaia.reglas.comun import pertenece
+from revisaia.reglas.comun import buscar, es_negativa, pertenece
 from revisaia.reglas.motor import regla
+
+
+@regla("R01")
+def gestion_negativa(c, p):
+    """Una gestión negativa o en tramitación no lleva apercibimientos ni describe una entrega:
+    la observación no nombra el documento ni usa frases como «entregué» o «dejé»."""
+    if not es_negativa(c.codigo, p):
+        return None
+    if c.apercibimientos:
+        return (", ".join(c.apercibimientos),
+                f"El código {c.codigo} es de gestión negativa y no admite apercibimientos.", "D")
+    entrega = buscar(c.observacion, p["entrega"], negables=True)
+    if entrega:
+        return ", ".join(entrega), (f"El código {c.codigo} es de gestión negativa, pero la "
+                                    "observación describe una entrega.")
+    documentos = buscar(c.observacion, p["documentos"])
+    if documentos:
+        return ", ".join(documentos), (f"El código {c.codigo} es de gestión negativa, pero la "
+                                       "observación nombra el documento.")
+    return None
 
 
 @regla("R02")

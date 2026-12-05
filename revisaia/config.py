@@ -36,3 +36,4 @@ MODEL = ajuste("REVISAIA_MODELO", "qwen2.5:7b-instruct")
 MUESTRA = ROOT / "datos_ejemplo" / "Muestra_sintetica.xlsx"
 MUESTRA_REGLAS = ROOT / "datos_ejemplo" / "Muestra_reglas.xlsx"
 REGLAS = ROOT / "config" / "reglas.toml"
+TAXONOMIA = ROOT / "config" / "taxonomia.toml"

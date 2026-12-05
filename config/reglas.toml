@@ -9,12 +9,35 @@
 #              bloquean (pregunta P4 del plan).
 #   campo      columna de la planilla en la que está el error
 #   activa     false desactiva la regla sin borrarla
+#   respaldo_ia  true deriva a la IA local los casos que los términos no resuelven, con la
+#              pregunta de criterio_ia. Con false esos casos se alertan directamente.
+#
+# Las listas de términos no distinguen tildes ni mayúsculas. Un término acepta su plural en -s o
+# -es; con «*» al final acepta cualquier terminación («confirm*» reconoce confirma y confirmó).
 #
 # Compruebe el catálogo con:  .\.venv\Scripts\python -m revisaia reglas
 
 [comun]
 # Tramitación positiva: códigos que comienzan con estas letras.
 prefijos_positivos = ["D", "E"]
+# Gestión negativa o en tramitación (pregunta P1 del plan sobre los códigos numéricos).
+codigos_negativos = ["33", "298", "299", "141"]
+prefijos_negativos = ["A", "B"]
+# Documentos que se notifican. Los usan R01 y R06.
+documentos = ["resolución", "demanda", "liquidación", "acta", "oficio", "requerimiento",
+              "querella", "sentencia", "citación", "escrito", "presentación", "denuncia",
+              "mandamiento", "solicitud", "providencia", "decreto", "exhorto", "informe",
+              "documento", "copia íntegra", "medida cautelar", "medida de protección"]
+
+[R01]
+nombre = "Gestión negativa con apercibimiento o con entrega"
+version = 1
+metodo = "T"  # la parte de apercibimientos es determinística y se registra como D
+severidad = "advertencia"
+campo = "observacion"
+# Frases que describen una entrega. Se ignoran si las precede una negación («no se deja»).
+entrega = ["entregué", "dejé", "dejando", "hice entrega", "se entrega", "se deja", "recibe",
+           "recibió", "firma", "firmó"]
 
 [R02]
 nombre = "Código D11 o D12 en materia penal"
@@ -54,6 +77,18 @@ severidad = "advertencia"
 campo = "observacion"
 patron = '(?<!\d)\d{1,2}/\d{1,2}(?:/\d{2,4})?(?!\d)'
 
+[R06]
+nombre = "Tramitación positiva sin documento mencionado"
+version = 1
+metodo = "T"
+severidad = "advertencia"
+campo = "observacion"
+# Usa la lista de documentos de [comun].
+respaldo_ia = true
+criterio_ia = """La observación indica qué documento se notificó o entregó: una resolución, \
+demanda, liquidación, acta u otro escrito o documento judicial, aunque lo nombre con otras \
+palabras."""
+
 [R07]
 nombre = "Fecha igual o posterior a la incorporación"
 version = 1
@@ -68,6 +103,55 @@ metodo = "D"
 severidad = "advertencia"
 campo = "observacion"
 anios = 10
+
+[R10]
+nombre = "Conserje sin confirmar domicilio o negativa de acceso"
+version = 1
+metodo = "T"
+severidad = "advertencia"
+campo = "observacion"
+codigos = ["D2", "D4", "D10", "D16"]
+conserje = ["conserj*", "portero", "portera", "portería", "mayordomo"]
+# Se ignoran si las precede una negación («no confirma»).
+confirma = ["confirm*", "ratific*", "reconoce", "reconoció", "vive en", "vive allí", "vive ahí",
+            "reside en", "habita en", "domicilio correcto"]
+acceso = ["no se permite", "no permite", "no se permitió", "no permitió", "no se autoriza",
+          "no autoriza", "no se autorizó", "no autorizó", "no deja", "no dejó", "se niega",
+          "se negó", "niega el acceso", "negó el acceso", "acceso restringido",
+          "ingreso restringido", "prohibido el ingreso", "prohíbe el ingreso", "sin acceso",
+          "no es posible acceder", "no se puede acceder", "no fue posible acceder"]
+respaldo_ia = true
+criterio_ia = """Cuando la copia se deja con el conserje, la observación indica que el conserje \
+confirmó que el notificado vive en el domicilio y que no se permitió el acceso al departamento \
+u oficina."""
+
+[R11]
+nombre = "Búsqueda sin consignar SII ni mapas"
+version = 1
+metodo = "T"
+severidad = "advertencia"
+campo = "observacion"
+codigos = ["A1", "A2", "A21"]
+sii = ["SII", "Servicio de Impuestos Internos"]
+# Cada término cuenta como un mapa distinto.
+mapas = ["cartografía", "Google Maps", "Google Earth", "Street View", "Mapcity", "Waze", "mapa"]
+# Mínimo de mapas distintos por código: la glosa A2 exige dos (pregunta P9).
+minimo_mapas = { A2 = 2 }
+
+[R13]
+nombre = "Familia D16 sin indicar quién confirma o informa"
+version = 1
+metodo = "T"
+severidad = "advertencia"
+campo = "observacion"
+competencias = ["familia"]
+codigos = ["D16"]
+# Se ignoran si las precede una negación («no confirma»).
+expresiones = ["confirma", "confirmó", "confirman", "informa", "informó", "informan",
+               "información entregada por", "vive en el lugar", "supuestos legales"]
+respaldo_ia = true
+criterio_ia = """En materia de familia con código D16, la observación indica quién confirmó o \
+informó que el notificado vive en el lugar (supuestos legales)."""
 
 [C02]
 nombre = "Fecha de certificación ausente o inválida"

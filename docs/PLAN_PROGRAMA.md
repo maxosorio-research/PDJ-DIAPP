@@ -1,6 +1,6 @@
 # RevisaIA · Plan para construir el programa completo
 
-Versión del 04-12-2026. Complementa a [ARQUITECTURA.md](ARQUITECTURA.md), que describe la ingesta y el dashboard del prototipo actual. Este plan agrega lo que falta para cubrir las tareas del proyecto: el catálogo completo de reglas, la evaluación contra la revisión manual y los reportes.
+Versión del 05-12-2026. Complementa a [ARQUITECTURA.md](ARQUITECTURA.md), que describe la ingesta y el dashboard del prototipo actual. Este plan agrega lo que falta para cubrir las tareas del proyecto: el catálogo completo de reglas, la evaluación contra la revisión manual y los reportes.
 
 Fuentes: ficha de diseño y factibilidad, `Actividades_por_objetivo.pptx`, hoja REGLAS de `ejemplo base.xlsx`, presentación de la Evaluación 2, chats `c1.txt` y `c2.txt` y el código de `revisaia.py`.
 
@@ -10,11 +10,11 @@ Fuentes: ficha de diseño y factibilidad, `Actividades_por_objetivo.pptx`, hoja 
 |---|---|---|---|
 | T1 | Leer las exportaciones Excel del CINJ con sus 13 columnas | Ev. 2, lámina 7; hoja INPUT | Implementada (Fase 1) |
 | T2 | Seudonimizar al notificador y minimizar los datos | Ficha §9; Ev. 2, lámina 11 | Implementada: HMAC-SHA256 con clave local (Fase 1) |
-| T3 | Aplicar las reglas de validación del CINJ | Hoja REGLAS; actividades 1.2, 1.3 y 2.3 | Motor y catálogo versionado; R02, R03, R04, R05, R07, R08 y C02 a C04 (Fase 1) |
-| T4 | Analizar la observación con IA local cuando las reglas no bastan | `c2.txt`; Ev. 2, lámina 8 | Coherencia entre glosa y observación (pauta `coherencia-2`) |
+| T3 | Aplicar las reglas de validación del CINJ | Hoja REGLAS; actividades 1.2, 1.3 y 2.3 | Motor y catálogo versionado; R02, R03, R04, R05, R07, R08 y C02 a C04 (Fase 1); R01, R06, R10, R11 y R13 (Fase 2). Faltan R09 y R12 (P2). |
+| T4 | Analizar la observación con IA local cuando las reglas no bastan | `c2.txt`; Ev. 2, lámina 8 | Coherencia entre glosa y observación (pauta `coherencia-2`) y consultas de R06, R10 y R13 cuando sus términos no resuelven el caso (pauta `consulta-1`, Fase 2) |
 | T5 | Bandeja de revisión humana con historial de decisiones | Ficha §9, Responsabilidad | Implementada |
-| T6 | Comparar las alertas con la revisión manual y medir desempeño | Actividades 2.2, 2.4 y 2.5; meta de 80 % de concordancia | Parcial: comando `evaluar` con datos sintéticos |
-| T7 | Reporte general por tipo de error y campo | Actividad 3.1 | Parcial: gráfico por control |
+| T6 | Comparar las alertas con la revisión manual y medir desempeño | Actividades 2.2, 2.4 y 2.5; meta de 80 % de concordancia | Matriz por regla y por tipo de error, kappa y equidad; comando `evaluar` y pestaña Evaluación (Fase 2). Falta la muestra revisada (P7). |
+| T7 | Reporte general por tipo de error y campo | Actividad 3.1 | Parcial: gráficos por regla y por tipo de error |
 | T8 | Retroalimentación individual a cada notificador | Actividades 3.2 y 3.3 | Pendiente |
 | T9 | Ingesta diaria programada | `ARQUITECTURA.md` | Implementada |
 
@@ -42,7 +42,7 @@ Cada regla declara uno de tres métodos, en orden de costo:
 
 - **D · Determinística.** Compara campos estructurados: código, materia, apercibimientos y fechas.
 - **T · Texto.** Busca patrones o expresiones en la observación con listas configurables.
-- **IA.** Se usa solo cuando el método T no resuelve el caso. La selección queda registrada para separar la cobertura de reglas de la cobertura de IA.
+- **IA.** Se usa solo cuando el método T no resuelve el caso. La selección queda registrada para separar la cobertura de reglas de la cobertura de IA: el caso queda en la tabla `consultas` y, si la IA confirma el error, la alerta lleva método IA. Con `respaldo_ia = false` la regla alerta esos casos directamente con método T.
 
 ## 3. Catálogo de reglas
 
@@ -50,19 +50,19 @@ Las reglas R01 a R13 vienen de la hoja REGLAS. Las filas «fecha» y «materia l
 
 | ID | Regla | Campos | Método | Observaciones |
 |---|---|---|---|---|
-| R01 | Apercibimiento en gestión negativa | código, APER 1–4, observación | D + T | Mezcla códigos numéricos (33, 298, 299, 141) con prefijos A y B. Ver pregunta P1. |
+| R01 ✓ | Apercibimiento en gestión negativa | código, APER 1–4, observación | D + T | Mezcla códigos numéricos (33, 298, 299, 141) con prefijos A y B. Ver pregunta P1. Alerta si hay apercibimiento (D), una frase de entrega no negada o el nombre de un documento (T). Ver pregunta P11. |
 | R02 ✓ | D11 y D12 en materia penal | código, competencia | D | Códigos no vigentes. Candidata a bloqueo. |
 | R03 ✓ | Observación incompleta | observación, código | D | Excluye F2 a F5. Se considera incompleta si no tiene ninguna palabra de tres o más letras distintas de una sola letra repetida («...», «x», «123», «xxxx»). |
 | R04 ✓ | Apercibimiento 26 improcedente | código, competencia, APER | D | E1 a E3 en penal exigen APER 26; el resto no debe tenerlo. Se reconoce el 26 en cualquiera de las columnas APERCIBIMIENTO 1–4. Ver pregunta P8. |
 | R05 ✓ | Fecha escrita con «/» | observación, código | T | Formato esperado DD-MM-AAAA. También detecta «29/05» sin año. |
-| R06 | Documento no mencionado | observación, código D/E | T + IA | Resolución, demanda, liquidación, acta u otro documento. |
+| R06 ✓ | Documento no mencionado | observación, código D/E | T + IA | Lista de documentos en `[comun]`, compartida con R01. Sin coincidencias, decide la IA. No se aplica a observaciones sin palabras, que ya marca R03. La «coherencia temporal» de la hoja la cubren R07 y R08. |
 | R07 ✓ | Fecha posterior a la incorporación | observación, fecha de incorporación | D | Marca fechas **iguales o posteriores** a la incorporación. En la base de ejemplo marca la fecha futura de una citación, que no es la de un documento: candidata a ajuste con patrones en la Fase 3. |
 | R08 ✓ | Fecha con 10 o más años de antigüedad | observación, fecha de incorporación | D | Tramitación positiva, todas las materias. |
 | R09 | Conserje con número de departamento | observación, código, dirección | T | La exportación de 13 columnas no trae dirección. Ver pregunta P2. |
-| R10 | Conserje sin confirmar domicilio o acceso | observación, código D2, D4, D10, D16 | T + IA | |
-| R11 | Sin consignación SII o mapas | observación, código A1, A2, A21 | T | SII, cartografía, Google Maps, Mapcity o Waze. La glosa A2 exige dos mapas. |
+| R10 ✓ | Conserje sin confirmar domicilio o acceso | observación, código D2, D4, D10, D16 | T + IA | Se aplica solo si la observación menciona al conserje. Exige las dos constancias, confirmación y negativa de acceso; si falta alguna, decide la IA. Ver pregunta P10. |
+| R11 ✓ | Sin consignación SII o mapas | observación, código A1, A2, A21 | T | SII, cartografía, Google Maps, Mapcity o Waze. La glosa A2 exige dos mapas distintos. Ver pregunta P9. |
 | R12 | Laboral positiva | observación, código, dirección | T + IA | Fojas, supuestos legales (D9, D10, D14), lugar y dirección. Depende de P2. |
-| R13 | Supuestos legales en Familia D16 | observación, competencia, código | T + IA | «confirma», «informa», «vive en el lugar», etc. |
+| R13 ✓ | Supuestos legales en Familia D16 | observación, competencia, código | T + IA | Expresiones de la hoja: «confirma», «informa», «información entregada por», «vive en el lugar», «supuestos legales». Sin coincidencias, decide la IA. |
 | C01 ✓ | Coherencia entre glosa y observación | glosa, observación | IA | Pauta `coherencia-2`. Sus alertas usan los controles `contradiccion`, `ambiguo` y `sin_dictamen`. |
 | C02 ✓ | Fecha ausente o inválida | fecha de certificación | D | Antes `fecha_gestion.v1`. |
 | C03 ✓ | Fecha imposible en la observación | observación | D | Fechas como 31-02-2025. |
@@ -73,16 +73,16 @@ Cobertura frente a los tipos de error de la base de calidad (1.382 observaciones
 | Tipo de error | % | Reglas |
 |---|---|---|
 | Quién informa o recibe | 27,6 | R10 y R13 solo para algunos códigos. Falta una regla general. |
-| Fechas mal escritas | 22,3 | R05, C03. Faltan formatos sin separador, como 16012025. |
+| Fechas mal escritas | 22,3 | R05, C02, C03. Faltan formatos sin separador, como 16012025. |
 | Descripción del inmueble | 7,8 | Sin regla |
-| Supuestos legales | 7,5 | R12, R13 |
+| Supuestos legales | 7,5 | R13 (R12 pendiente de P2) |
 | Fechas futuras | 7,2 | R07, C04 |
 | Código mal usado | 4,9 | R01, R02, R04, C01 |
 | Documentos | 4,4 | R06 |
 | Hora | 4,4 | Sin regla |
-| Otros | 13,9 | — |
+| Otros | 13,9 | R03, R08, R11 |
 
-Los dos tipos más frecuentes suman 49,9 % y conviene priorizarlos en la actividad 1.3.
+Los dos tipos más frecuentes suman 49,9 % y conviene priorizarlos en la actividad 1.3. Esta correspondencia está en `config/taxonomia.toml`: el Análisis la usa para agrupar las alertas y la evaluación, para medir por tipo de error.
 
 ## 4. Estructura del repositorio
 
@@ -96,22 +96,22 @@ PDJ-DIAPP/
 ├── Abrir_RevisaIA.cmd        ✓ abre el dashboard con doble clic
 ├── .env.example              ✓ REVISAIA_DATOS, REVISAIA_MODELO, REVISAIA_CLAVE_SEUDONIMO
 ├── config/
-│   ├── reglas.toml           ✓ id, nombre, versión, método, severidad, campo y parámetros
-│   ├── codigos.ejemplo.toml  # estructura de los 45 códigos; el catálogo real queda fuera del repositorio
-│   ├── taxonomia.toml        # tipos de error de la base de calidad ↔ reglas
-│   └── pautas/coherencia-2.md
+│   ├── reglas.toml           ✓ id, nombre, versión, método, severidad, campo, parámetros y criterio_ia
+│   ├── taxonomia.toml        ✓ tipos de error de la base de calidad ↔ reglas
+│   └── codigos.ejemplo.toml  # estructura de los 45 códigos; el catálogo real queda fuera del repositorio
 ├── revisaia/                 ✓ se ejecuta con `python -m revisaia`
 │   ├── cli.py                ✓ importar · diario · ia · evaluar · reglas (luego reporte)
 │   ├── config.py             ✓ variables de entorno y .env
 │   ├── almacenamiento.py     ✓ esquema, migraciones, alertas (luego vistas Gold)
 │   ├── ingesta.py            ✓ lectura de las 13 columnas, bronze, escaneo diario
 │   ├── seudonimo.py          ✓ HMAC-SHA256 del notificador
-│   ├── modelos.py            ✓ Certificacion, Hallazgo
+│   ├── modelos.py            ✓ Certificacion, Hallazgo, Consulta
 │   ├── fechas.py             ✓ normalización de fechas y encabezados
-│   ├── ia.py                 ✓ cliente Ollama y validación de dictámenes
-│   ├── evaluacion.py         ✓ comparación con la muestra (luego métricas y equidad)
+│   ├── ia.py                 ✓ cliente Ollama, pautas coherencia-2 y consulta-1, validación
+│   ├── taxonomia.py          ✓ tipos de error ↔ reglas
+│   ├── evaluacion.py         ✓ matriz por regla y por tipo, kappa, equidad
 │   ├── reglas/               ✓ motor.py, comun.py y un módulo por familia: codigos, observacion,
-│   │                         #   fechas (luego domicilio, laboral, familia)
+│   │                         #   fechas, domicilio, familia (luego laboral)
 │   └── reportes/             # reporte general y retroalimentación individual
 ├── app/dashboard.py          ✓ Streamlit
 ├── scripts/                  ✓ Programar_ingesta.ps1
@@ -137,13 +137,15 @@ Destino del código anterior (Fase 0, realizada el 04-12-2026):
 
 ## 5. Contratos entre componentes
 
-**Regla.** Una función pura `funcion(c: Certificacion, p: parametros) -> None | (evidencia, motivo)`, registrada con `@regla("R07")`. El motor agrega el identificador, la versión, el método, la severidad y el campo que declara `config/reglas.toml`, y construye el `Hallazgo`. Los parámetros viven en ese archivo, de modo que la contraparte pueda ajustar listas de códigos o expresiones sin tocar código (actividades 1.4 y 2.5); la tabla `[comun]` define la tramitación positiva para todas. Cambiar un parámetro sube la versión de la regla. El motor valida el catálogo al cargarlo: una regla sin implementación, una implementación fuera del catálogo, un método o severidad desconocidos o una expresión regular inválida rechazan la importación con su motivo. En `Certificacion`, un campo vale None si la planilla no trae la columna, y la regla que lo necesita no se aplica.
+**Regla.** Una función pura `funcion(c: Certificacion, p: parametros) -> None | (evidencia, motivo) | Duda`, registrada con `@regla("R07")`. El motor agrega el identificador, la versión, el método, la severidad y el campo que declara `config/reglas.toml`, y construye el `Hallazgo`. Una regla con partes de distinto método devuelve el método como tercer elemento (R01). `Duda` indica que los términos no permiten decidir: si la regla declara `respaldo_ia`, el motor crea una `Consulta` con su `criterio_ia`; si no, alerta con método T. Los parámetros viven en ese archivo, de modo que la contraparte pueda ajustar listas de códigos, términos o expresiones sin tocar código (actividades 1.4 y 2.5); la tabla `[comun]` define la tramitación positiva, la gestión negativa y los documentos para todas. Cambiar un parámetro sube la versión de la regla. El motor valida el catálogo al cargarlo: una regla sin implementación, una implementación fuera del catálogo, un método o severidad desconocidos, una expresión regular inválida o un respaldo de IA sin criterio rechazan la importación con su motivo. En `Certificacion`, un campo vale None si la planilla no trae la columna, y la regla que lo necesita no se aplica.
+
+**Consulta.** Caso pendiente para la IA en la tabla `consultas`: fila, regla, versión, evidencia y motivo de la duda, y el criterio vigente al importar. La etapa `ia` responde con la pauta `consulta-1` y un esquema Pydantic (cumple, evidencia literal, motivo). Si no cumple, crea la alerta con método IA y el control de la regla. Estados: Pendiente, Cumple, Incumple y Sin dictamen.
 
 **Hallazgo.** `regla`, `version`, `metodo` (D, T o IA), `severidad` (advertencia o bloqueo, actividad 1.3), `campo`, `evidencia` (fragmento literal) y `motivo`. Se guarda en `alertas` con `control = regla.vVersión`. La hoja está en `lotes` y la fila en `filas`. Si el método es IA, el modelo y la pauta quedan en la fila. La restricción única fila + control evita duplicados al reintentar. La prioridad se agregará cuando se responda P4.
 
 **Seudonimización.** El nombre del notificador se reemplaza en la ingesta por `N-` y los 10 primeros caracteres hexadecimales de HMAC-SHA256, con una clave local guardada en `.env`. La clave se genera en la primera importación con notificadores. El nombre se normaliza (sin tildes, mayúsculas ni espacios repetidos), así que el código es estable entre lotes y permite la retroalimentación individual sin nombres. Cada lote guarda una huella de la clave: si la clave cambia, la importación se rechaza para no mezclar códigos. El Excel original conserva los nombres en bronze, que debe tener acceso restringido. La tabla de correspondencia, si se necesita, queda solo en el equipo autorizado.
 
-**Evaluación.** La unidad es la combinación certificación × tipo de error. Por regla se calculan verdaderos y falsos positivos, falsos negativos, precisión, sensibilidad, F1, porcentaje de acuerdo y kappa de Cohen. Se agregan tasas de alerta y precisión por materia y zona como control de equidad (Ev. 2, lámina 11).
+**Evaluación.** La unidad es la combinación certificación × regla, o certificación × tipo de error. La referencia es una hoja Referencia con la columna ID y «Reglas esperadas» o «Tipos de error». Por regla y por tipo se calculan verdaderos y falsos positivos, falsos negativos, verdaderos negativos, precisión, sensibilidad, F1, porcentaje de acuerdo y kappa de Cohen, y se separan las alertas de reglas de las de IA. Una consulta sin resolver queda como pendiente y no se cuenta. Se agregan tasas de alerta, precisión y sensibilidad por materia y zona como control de equidad (Ev. 2, lámina 11). Disponible en el comando `evaluar` y en la pestaña Evaluación, con descarga en CSV.
 
 Hay un límite metodológico. La base de calidad registra errores encontrados, pero no las certificaciones revisadas sin error, y cubre solo lo que alcanzó a revisarse. Sirve para estimar sensibilidad sobre esos casos. Para medir falsas alertas se necesita la muestra revisada manualmente de la actividad 2.2, donde cada certificación quede marcada con o sin error. La meta de 80 % de concordancia de la ficha debe definirse sobre esa muestra.
 
@@ -157,7 +159,7 @@ El repositorio `maxosorio-research/PDJ-DIAPP` es **público**. El `.gitignore` f
 |---|---|---|---|
 | 0 · Repositorio | 4 dic ✓ | Crear la estructura, mover el código sin cambiar su comportamiento, primer push | `python -m revisaia importar` y `python -m revisaia evaluar` sobre la muestra sintética dan el mismo resultado que antes |
 | 1 · Esquema y reglas D | 4 dic ✓ | Lectura de las 13 columnas, seudonimización, motor de reglas, R02, R03, R04, R05, R07, R08, C03 y C04 | Cada regla tiene casos sintéticos positivos y negativos (`tests/test_reglas.py` y `Muestra_reglas.xlsx`). Cada alerta se rastrea hasta hoja, fila, regla y versión. |
-| 2 · Reglas T, IA y evaluación | 8–11 dic | R01, R06, R10, R11 y R13 con patrones e IA de respaldo, taxonomía ↔ reglas, módulo y pestaña de evaluación | Matriz de confusión por regla sobre la muestra revisada. Insumo para las láminas de resultados de la Ev. 2 (12-12). |
+| 2 · Reglas T, IA y evaluación | 5 dic ✓ | R01, R06, R10, R11 y R13 con términos e IA de respaldo, taxonomía ↔ reglas, módulo y pestaña de evaluación | Matriz de confusión por regla sobre la muestra revisada. Probada con `Muestra_reglas.xlsx`; falta la muestra revisada por personas (P7). Insumo para las láminas de resultados de la Ev. 2 (12-12). |
 | 3 · Ajuste y reportes | 12–15 dic | Ajuste de las reglas con menor desempeño (2.5), reporte general (3.1), formato y ejemplo de retroalimentación individual (3.2 y 3.3) | El reporte individual muestra solo el código seudonimizado. Insumo para la Ev. 3 (15-12). |
 | 4 · Cierre | 16–22 dic | Documentación, catálogo de reglas legible, entorno reproducible | El entorno se recrea desde cero y las pruebas pasan. Insumo para el informe final (22-12). |
 
@@ -170,4 +172,7 @@ El repositorio `maxosorio-research/PDJ-DIAPP` es **público**. El `.gitignore` f
 - **P5.** ¿Qué criterio tienen las filas «fecha» y «materia laboral fojas y demanda» de la hoja REGLAS?
 - **P6.** ¿Cada Excel diario es una foto completa, solo novedades o correcciones? (pendiente desde `ARQUITECTURA.md`)
 - **P7.** ¿Quién revisa la muestra de referencia de la actividad 2.2 y de qué tamaño será?
-- **P8.** ¿Cómo aparece el apercibimiento 26 en las columnas APERCIBIMIENTO 1–4 de la exportación: «26», «ART. 26 CPP», «SI» en una columna propia u otra forma? R04 busca hoy el número 26 en esas columnas (parámetro `patron_apercibimiento`).
+- **P8.** ¿Cómo aparece el apercibimiento 26 en las columnas APERCIBIMIENTO 1–4 de la exportación: «26», «ART. 26 CPP», «SI» en una columna propia u otra forma? La hoja REGLAS habla de «APER 26 = SI», pero la base de ejemplo trae esas columnas vacías. R04 busca hoy el número 26 en ellas (parámetro `patron_apercibimiento`).
+- **P9.** En R11, ¿«la glosa A2 exige dos mapas» significa dos herramientas distintas (por ejemplo Google Maps y Mapcity)? ¿El SII cuenta como una de ellas? Hoy se exigen dos mapas distintos y el SII no cuenta como mapa.
+- **P10.** En R10, ¿deben constar las dos cosas, que el conserje confirmó el domicilio y que se negó el acceso, o basta una? Hoy se exigen ambas.
+- **P11.** En R01, ¿una gestión negativa no puede nombrar el documento en ningún caso, por ejemplo «se concurre para notificar la demanda»? Hoy se alerta, siguiendo la hoja REGLAS al pie de la letra.

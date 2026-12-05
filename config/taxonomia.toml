@@ -1,0 +1,44 @@
+# Tipos de error de la base de calidad del CINJ y las reglas que los detectan.
+#
+# Sirve para resumir las alertas con las mismas categorías que usa la revisión manual y para
+# evaluar contra una muestra marcada por tipo de error. Una regla puede aparecer en más de un
+# tipo. Un tipo sin reglas no tiene cobertura automática todavía.
+#
+# Compruebe la taxonomía con:  .\.venv\Scripts\python -m revisaia reglas
+
+[quien_informa]
+nombre = "Quién informa o recibe"
+reglas = ["R10", "R13"]
+
+[fechas_mal_escritas]
+nombre = "Fechas mal escritas"
+reglas = ["R05", "C02", "C03"]
+
+[descripcion_inmueble]
+nombre = "Descripción del inmueble"
+reglas = []
+
+[supuestos_legales]
+nombre = "Supuestos legales"
+reglas = ["R13"]
+
+[fechas_futuras]
+nombre = "Fechas futuras"
+reglas = ["R07", "C04"]
+
+[codigo_mal_usado]
+nombre = "Código mal usado"
+reglas = ["R01", "R02", "R04", "C01"]
+
+[documentos]
+nombre = "Documentos"
+reglas = ["R06"]
+
+[hora]
+nombre = "Hora"
+reglas = []
+
+[otros]
+nombre = "Otros"
+# Reglas de la hoja REGLAS sin una categoría equivalente en la base de calidad.
+reglas = ["R03", "R08", "R11"]

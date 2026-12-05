@@ -36,3 +36,19 @@ class Hallazgo:
     @property
     def control(self):
         return f"{self.regla}.v{self.version}"
+
+
+@dataclass(frozen=True)
+class Consulta:
+    """Caso que los patrones de una regla no resolvieron y que decide la IA local."""
+    regla: str
+    version: int
+    severidad: str
+    campo: str
+    evidencia: str
+    motivo: str
+    criterio: str
+
+    @property
+    def control(self):
+        return f"{self.regla}.v{self.version}"

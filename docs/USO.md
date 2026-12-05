@@ -10,7 +10,7 @@ La exportación del CINJ trae 13 columnas: ID, COMPETENCIA, APERCIBIMIENTO 1 a 4
 
 ## Reglas
 
-El catálogo está en `config\reglas.toml`. Cada regla declara versión, método (D determinística, T texto, IA), severidad, campo afectado y sus parámetros, por ejemplo los códigos o las competencias a los que se aplica. Se pueden ajustar ahí sin modificar el código. Después de cambiar un parámetro, suba la versión de la regla: cada alerta guarda la regla y la versión que la generaron. Para comprobar que el catálogo es válido:
+El catálogo está en `config\reglas.toml`. Cada regla declara versión, método (D determinística, T texto, IA), severidad, campo afectado y sus parámetros, por ejemplo los códigos, las competencias o las listas de términos que busca en la observación. Los términos no distinguen tildes ni mayúsculas, aceptan el plural, y con «*» al final aceptan cualquier terminación. Se pueden ajustar ahí sin modificar el código. Después de cambiar un parámetro, suba la versión de la regla: cada alerta guarda la regla y la versión que la generaron. Para comprobar que el catálogo y la taxonomía son válidos:
 
 ```powershell
 .\.venv\Scripts\python -m revisaia reglas
@@ -20,20 +20,29 @@ Las reglas se aplican al importar. Un lote ya importado conserva las alertas de 
 
 | Regla | Qué revisa |
 |---|---|
+| R01 | Gestión negativa (códigos A, B, 33, 298, 299 y 141) con apercibimiento marcado, o cuya observación nombra el documento o describe una entrega («entregué», «dejé») |
 | R02 | Código D11 o D12 en materia penal |
 | R03 | Observación vacía o sin palabras (excluye F2 a F5) |
 | R04 | En penal, E1 a E3 sin apercibimiento 26, u otro código con ese apercibimiento |
 | R05 | Tramitación positiva con una fecha escrita con «/» |
+| R06 · IA | Tramitación positiva que no nombra el documento notificado |
 | R07 | Tramitación positiva con una fecha igual o posterior a la incorporación |
 | R08 | Tramitación positiva con una fecha de 10 años o más antes de la incorporación |
+| R10 · IA | D2, D4, D10 o D16 con conserje, sin indicar que confirmó el domicilio y que se negó el acceso |
+| R11 | A1, A2 o A21 sin consignar SII, cartografía o mapas; A2 exige dos mapas distintos |
+| R13 · IA | Familia D16 sin indicar quién confirma o informa los supuestos legales |
 | C01 | Coherencia entre glosa y observación (IA, comando `ia`) |
 | C02 | Fecha de certificación ausente o inválida |
 | C03 | Fecha inexistente en la observación, como 31-02-2026 |
 | C04 | Fecha posterior a la certificación, cuando R07 no se puede aplicar |
 
+**Respaldo con IA.** Las reglas marcadas con IA buscan primero sus términos. Si los encuentran, el caso queda resuelto sin IA. Si no, el caso queda como consulta pendiente y el comando `ia` (o el botón de Ingestas) le pregunta al modelo local si la observación cumple el criterio escrito en `criterio_ia`. Si no lo cumple, se crea la alerta con método IA y la misma versión de la regla. Con `respaldo_ia = false` esos casos se alertan directamente con método T, sin esperar a la IA. Las consultas siguen las mismas reglas de reintento que la coherencia: tres respuestas inválidas dejan la alerta para revisión manual, y si Ollama no responde quedan pendientes.
+
+**Tipos de error.** `config\taxonomia.toml` agrupa las reglas en los tipos de error de la base de calidad (quién informa o recibe, fechas mal escritas, documentos…). El Análisis muestra las alertas por tipo, y la evaluación acepta una revisión manual marcada por tipo de error.
+
 ## Prueba con datos ficticios
 
-`datos_ejemplo\Muestra_sintetica.xlsx` tiene veinte filas con cuatro columnas y una hoja Referencia con las respuestas esperadas de fecha y de IA. `datos_ejemplo\Muestra_reglas.xlsx` tiene las 13 columnas y un caso positivo y uno negativo por regla; su hoja Referencia indica qué reglas debe activar cada fila. Ambas miden el funcionamiento en estos ejemplos. La evaluación institucional requiere una muestra independiente revisada por personas.
+`datos_ejemplo\Muestra_sintetica.xlsx` tiene veinte filas con cuatro columnas y una hoja Referencia con las respuestas esperadas de fecha y de IA. `datos_ejemplo\Muestra_reglas.xlsx` tiene las 13 columnas y casos positivos y negativos de cada regla. Su hoja Referencia indica qué reglas marcaría una persona en cada fila («Reglas esperadas») y cuáles se derivan a la IA («Consultas IA»). Ambas miden el funcionamiento en estos ejemplos. La evaluación institucional requiere una muestra independiente revisada por personas.
 
 Ejecute desde PowerShell en la carpeta del proyecto:
 
@@ -42,9 +51,12 @@ Ejecute desde PowerShell en la carpeta del proyecto:
 .\.venv\Scripts\python -m revisaia importar datos_ejemplo\Muestra_reglas.xlsx
 .\.venv\Scripts\python -m revisaia ia
 .\.venv\Scripts\python -m revisaia evaluar
+.\.venv\Scripts\python -m revisaia evaluar datos_ejemplo\Muestra_reglas.xlsx
 ```
 
-`evaluar` usa la muestra sintética si no se indica otra planilla con hoja Referencia.
+`evaluar` sin ruta compara la muestra de cuatro columnas. Con una planilla cuya hoja Referencia trae la columna ID y «Reglas esperadas» o «Tipos de error», entrega la matriz de confusión por regla y por tipo de error: verdaderos y falsos positivos, falsos negativos, verdaderos negativos, casos que esperan a la IA, precisión, sensibilidad, F1 y kappa de Cohen. Las reglas se escriben por su identificador (R01, C03) y los tipos por su nombre, separados por comas. Si la hoja Referencia está en otra planilla que la de certificaciones, se busca el lote más reciente que contiene todos sus ID; `--lote` permite indicar el comienzo del hash. Una regla esperada que el programa no implementa, como R12, aparece como error omitido.
+
+La pestaña Evaluación del dashboard hace lo mismo para el lote elegido, agrega el control de equidad por competencia y zona y permite descargar la tabla por regla en CSV. Para la muestra revisada de la actividad 2.2 basta una planilla con las columnas ID y Reglas esperadas (o Tipos de error), con una fila por certificación revisada, incluidas las que no tienen errores.
 
 El modelo predeterminado es qwen2.5:7b-instruct. Ollama debe estar activo en el equipo. El argumento `--modelo` o la variable REVISAIA_MODELO permite seleccionar otro modelo instalado. La aplicación guarda el archivo original, el JSONL y las decisiones de revisión en disco local. REVISAIA_DATOS permite elegir otro directorio y mantener el piloto separado de la demostración. Ambas variables pueden definirse también en `.env` (vea `.env.example`).
 
@@ -62,8 +74,8 @@ Para programar la ejecución, elija la carpeta definitiva y el horario local de 
 .\scripts\Programar_ingesta.ps1 -Hora '08:30' -Carpeta '.\datos_piloto\entrada'
 ```
 
-El historial de Ingestas registra archivos repetidos, escaneos vacíos y rechazos con su motivo, tanto de la carga manual y del comando `importar` como del escaneo diario. Una nueva ejecución reintenta el análisis pendiente. Cuando el modelo entrega una respuesta inválida, la fila gasta un intento. Tras tres intentos queda como Sin dictamen y pasa a la bandeja con el control sin_dictamen para revisión manual. Si Ollama no responde o agota el tiempo de espera, por ejemplo porque otro programa lo ocupa, la ejecución se detiene y la fila conserva sus intentos. El dashboard distingue las filas revisadas por reglas de aquellas que tienen un dictamen del modelo. La bandeja muestra la regla, su versión, la severidad y el campo de cada alerta, y conserva el historial de confirmaciones, descartes y reclasificaciones.
+El historial de Ingestas registra archivos repetidos, escaneos vacíos y rechazos con su motivo, tanto de la carga manual y del comando `importar` como del escaneo diario. Una nueva ejecución reintenta el análisis pendiente: primero la coherencia y luego las consultas de reglas. `--limite` cuenta ambos tipos de caso. Cuando el modelo entrega una respuesta inválida, la fila gasta un intento. Tras tres intentos queda como Sin dictamen y pasa a la bandeja con el control sin_dictamen para revisión manual. Si Ollama no responde o agota el tiempo de espera, por ejemplo porque otro programa lo ocupa, la ejecución se detiene y la fila conserva sus intentos. El dashboard distingue las filas revisadas por reglas de aquellas que tienen un dictamen del modelo. La bandeja muestra la regla, su versión, la severidad y el campo de cada alerta, y conserva el historial de confirmaciones, descartes y reclasificaciones.
 
-Una base creada por una versión anterior se actualiza sola al abrirla: agrega las columnas nuevas y renombra los controles antiguos (`fecha_gestion.v1` pasa a C02.v1 y `fecha_posterior.v1` a C04.v1) sin perder las decisiones.
+Una base creada por una versión anterior se actualiza sola al abrirla: agrega las columnas y la tabla de consultas nuevas y renombra los controles antiguos (`fecha_gestion.v1` pasa a C02.v1 y `fecha_posterior.v1` a C04.v1) sin perder las decisiones.
 
 Para recrear el entorno use Python 3.14, ejecute `python -m venv .venv` y luego `.\.venv\Scripts\python -m pip install -r requirements.txt`. Los comandos se ejecutan desde la carpeta del proyecto. Las pruebas automáticas se corren con `.\.venv\Scripts\python -m unittest`. Las muestras sintéticas se regeneran con `datos_ejemplo\muestra.py` y `datos_ejemplo\muestra_reglas.py`.
