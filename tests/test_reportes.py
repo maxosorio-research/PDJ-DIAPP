@@ -54,7 +54,7 @@ class ReportesTest(BaseTemporal):
     def test_reporte_general(self):
         r = reporte_general(self.db, self.lote, NOMBRES, TIPOS)
         resumen = dict(r["resumen"])
-        self.assertEqual(resumen["Certificaciones revisadas"], 37)
+        self.assertEqual(resumen["Certificaciones revisadas"], 42)
         total = self.scalar("SELECT count(*) FROM alertas")
         self.assertEqual(resumen["Alertas"], total)
         self.assertEqual((resumen["Descartadas"], resumen["Pendientes de revisión"],
@@ -65,8 +65,8 @@ class ReportesTest(BaseTemporal):
         self.assertEqual(reglas["R01"]["Confirmadas"], 3)
         self.assertEqual(set(reglas), set(NOMBRES), "todas las reglas, aunque no tengan alertas")
         fechas = next(t for t in r["tipos"] if t["Tipo de error"] == "Fechas mal escritas")
-        self.assertEqual(fechas["Reglas"], "R05, C02, C03")
-        self.assertEqual(sum(f["Certificaciones"] for f in r["competencia"]), 37)
+        self.assertEqual(fechas["Reglas"], "R05, C02, C03, C05")
+        self.assertEqual(sum(f["Certificaciones"] for f in r["competencia"]), 42)
         self.assertEqual(len(r["detalle"]), total)
         self.assertNotIn("Notificador", r["detalle"][0], "el reporte general no identifica notificadores")
 

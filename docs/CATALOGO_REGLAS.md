@@ -20,6 +20,8 @@ Métodos: D compara campos estructurados; T busca términos en la observación; 
 | C02 | Fecha de certificación ausente o inválida | 1 | D | advertencia | fecha | Fechas mal escritas |
 | C03 | Fecha inexistente en la observación | 1 | D | advertencia | observacion | Fechas mal escritas |
 | C04 | Fecha posterior a la certificación (respaldo de R07) | 1 | D | advertencia | observacion | Fechas futuras |
+| C05 | Fecha escrita sin separadores | 1 | T | advertencia | observacion | Fechas mal escritas |
+| C06 | Entrega a una persona sin indicar quién recibe | 1 | T + IA | advertencia | observacion | Quién informa o recibe |
 | C01 | Coherencia entre glosa y observación (IA) | — | IA | advertencia | observacion | Código mal usado |
 
 ## Definiciones comunes
@@ -151,6 +153,27 @@ Orientación al notificador: Revise la fecha citada en la observación: no exist
 Versión 1 · método Determinística · advertencia · campo observacion
 
 Orientación al notificador: Revise las fechas posteriores a la gestión: si corresponden a una próxima visita o citación, indíquelo con claridad.
+
+## C05 · Fecha escrita sin separadores
+
+Versión 1 · método Texto · advertencia · campo observacion
+
+- excluir_si_precede: «RUT», «RUN», «RIT», «RUC», «rol», «folio», «causa», «oficio», «N°», «Nº», «número», «teléfono», «fono», «celular», «cédula»
+- ventana_exclusion: 15
+
+Orientación al notificador: Escriba las fechas con guion, en formato DD-MM-AAAA (por ejemplo 16-01-2025 y no 16012025).
+
+## C06 · Entrega a una persona sin indicar quién recibe
+
+Versión 1 · método Texto con respaldo de IA · advertencia · campo observacion
+
+- Se aplica a los códigos: (ninguno)
+- glosa_entrega_a_persona: «persona adulta», «mayor de edad», «entregué copia a», «entregando copia a», «en poder de»
+- identifica_persona: «madre», «padre», «hijo», «hija», «cónyuge», «esposo», «esposa», «pareja», «conviviente», «hermano», «hermana», «abuelo», «abuela», «tío», «tía», «sobrino», «sobrina», «nieto», «nieta», «suegro», «suegra», «cuñado», «cuñada», «yerno», «nuera», «familiar», «vecino», «vecina», «conserj*», «portero», «portera», «guardia», «nana», «empleada», «empleado», «trabajador», «trabajadora», «encargado», «encargada», «secretaria», «recepcionista», «dueño de casa», «dueña de casa», «arrendatario», «arrendataria», «de nombre», «quien dice ser», «quien dijo ser», «quien se identifica», «quien se identificó», «identificad*», «RUT», «cédula de identidad»
+
+Criterio para la IA: Cuando la copia se entrega a una persona distinta del notificado, la observación indica quién la recibe. Basta cualquiera de estas formas: su nombre, su parentesco o relación con el notificado, o el rol que cumple en el lugar (dueño, empleado, encargado u otro).
+
+Orientación al notificador: Si entrega la copia a otra persona, indique quién la recibe: su nombre, su relación con el notificado (madre, cónyuge, hijo) o su función (empleada, conserje).
 
 ## C01 · Coherencia entre glosa y observación (IA)
 

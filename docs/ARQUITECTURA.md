@@ -10,7 +10,7 @@ flowchart TD
     C --> E[Lectura de las 13 columnas<br/>seudonimización del notificador]
     E --> F[Motor de reglas<br/>config/reglas.toml]
     F -->|alertas D y T| G[(SQLite)]
-    F -->|consultas de R06, R10, R13| G
+    F -->|consultas de R06, R10, R13, C06| G
     G --> H[Etapa IA · Ollama local<br/>C01 y consultas]
     H -->|alertas IA| G
     G --> I[Bandeja · decisiones humanas]

@@ -1,7 +1,8 @@
 """Reglas sobre la fecha de certificación y las fechas citadas en la observación."""
 from datetime import date
+import re
 
-from revisaia.fechas import extract_dates
+from revisaia.fechas import extract_dates, valid_date
 from revisaia.reglas.comun import dma, es_positiva, fechas_validas, posiciones, restar_anios
 from revisaia.reglas.motor import regla
 
@@ -18,6 +19,28 @@ def fecha_imposible(c, p):
     imposibles = [d["texto"] for d in extract_dates(c.observacion) if not d["fecha"]]
     if imposibles:
         return ", ".join(imposibles), "La fecha no existe en el calendario."
+    return None
+
+
+SIN_SEPARADOR = re.compile(r"(?<![\w-])([0-3]\d)([01]\d)((?:19|20)\d{2})(?![\w-])")
+
+
+@regla("C05")
+def fecha_sin_separador(c, p):
+    """Ocho dígitos seguidos que forman una fecha válida, como 16012025. Se ignoran los que
+    preceden un término de `excluir_si_precede` (RUT, RIT, teléfono…) o llevan dígito
+    verificador («16012025-K»)."""
+    texto = c.observacion or ""
+    excluidos = posiciones(texto, p["excluir_si_precede"])
+    halladas = []
+    for m in SIN_SEPARADOR.finditer(texto):
+        if not valid_date(m.group(3), m.group(2), m.group(1)):
+            continue
+        if any(m.start() - p["ventana_exclusion"] <= fin <= m.start() for _, fin in excluidos):
+            continue
+        halladas.append(m.group(0))
+    if halladas:
+        return ", ".join(halladas), "Fecha escrita sin separadores. El formato esperado es DD-MM-AAAA."
     return None
 
 

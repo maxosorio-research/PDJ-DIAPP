@@ -123,12 +123,12 @@ class EvaluacionReglasTest(BaseTemporal):
     def test_antes_de_la_ia_las_consultas_quedan_pendientes(self):
         resultado = self.evaluar()
         por_regla = {f["regla"]: f for f in resultado["reglas"]}
-        self.assertEqual(resultado["filas"], 37)
-        self.assertEqual({r: por_regla[r]["pendientes"] for r in ("R06", "R10", "R13")},
-                         {"R06": 2, "R10": 2, "R13": 1})
+        self.assertEqual(resultado["filas"], 42)
+        self.assertEqual({r: por_regla[r]["pendientes"] for r in ("R06", "R10", "R13", "C06")},
+                         {"R06": 2, "R10": 2, "R13": 1, "C06": 2})
         self.assertEqual(por_regla["C01"]["pendientes"],
                          self.scalar("SELECT count(*) FROM filas WHERE ia='Pendiente'"))
-        for regla in ("R01", "R02", "R03", "R04", "R05", "R07", "R08", "R11", "C02", "C03", "C04"):
+        for regla in ("R01", "R02", "R03", "R04", "R05", "R07", "R08", "R11", "C02", "C03", "C04", "C05"):
             with self.subTest(regla=regla):
                 f = por_regla[regla]
                 self.assertEqual((f["fp"], f["fn"], f["pendientes"]), (0, 0, 0))
@@ -141,8 +141,8 @@ class EvaluacionReglasTest(BaseTemporal):
         self.assertEqual({k: resultado["total"][k] for k in ("fp", "fn", "pendientes")},
                          {"fp": 0, "fn": 0, "pendientes": 0})
         por_regla = {f["regla"]: f for f in resultado["reglas"]}
-        self.assertEqual({r: (por_regla[r]["vp"], por_regla[r]["alertas_ia"]) for r in ("R06", "R10", "R13")},
-                         {"R06": (1, 1), "R10": (1, 1), "R13": (1, 1)})
+        self.assertEqual({r: (por_regla[r]["vp"], por_regla[r]["alertas_ia"]) for r in ("R06", "R10", "R13", "C06")},
+                         {"R06": (1, 1), "R10": (1, 1), "R13": (1, 1), "C06": (1, 1)})
         self.assertEqual(por_regla["R01"]["alertas_reglas"], 3)
         for tipo in resultado["tipos"]:
             self.assertEqual((tipo["fp"], tipo["fn"], tipo["pendientes"]), (0, 0, 0), tipo["nombre"])
@@ -151,7 +151,7 @@ class EvaluacionReglasTest(BaseTemporal):
         equidad = self.evaluar()["equidad"]
         self.assertEqual({g["competencia"] for g in equidad["competencia"]},
                          {"PENAL", "FAMILIA", "LABORAL", "COBRANZA"})
-        self.assertEqual(sum(g["filas"] for g in equidad["zona"]), 37)
+        self.assertEqual(sum(g["filas"] for g in equidad["zona"]), 42)
         for grupo in equidad["zona"]:
             self.assertAlmostEqual(grupo["tasa_alerta"], grupo["con_alerta"] / grupo["filas"])
 

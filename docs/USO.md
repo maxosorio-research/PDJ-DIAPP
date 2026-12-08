@@ -37,6 +37,8 @@ Las reglas se aplican al importar. Un lote ya importado conserva las alertas de 
 | C02 | Fecha de certificación ausente o inválida |
 | C03 | Fecha inexistente en la observación, como 31-02-2026 |
 | C04 | Fecha posterior a la certificación, cuando R07 no se puede aplicar |
+| C05 | Fecha escrita sin separadores, como 16012025 (no marca RUT, RIT, teléfonos ni números con dígito verificador) |
+| C06 · IA | Tramitación positiva cuya glosa indica entrega a una persona («persona adulta», «mayor de edad»), sin indicar quién recibe |
 
 **Respaldo con IA.** Las reglas marcadas con IA buscan primero sus términos. Si los encuentran, el caso queda resuelto sin IA. Si no, el caso queda como consulta pendiente y el comando `ia` (o el botón de Ingestas) le pregunta al modelo local si la observación cumple el criterio escrito en `criterio_ia`. Si no lo cumple, se crea la alerta con método IA y la misma versión de la regla. Con `respaldo_ia = false` esos casos se alertan directamente con método T, sin esperar a la IA. Las consultas siguen las mismas reglas de reintento que la coherencia: tres respuestas inválidas dejan la alerta para revisión manual, y si Ollama no responde quedan pendientes.
 

@@ -18,8 +18,10 @@ CASA = "casa de un piso color blanco, reja negra, número a la vista."
 RES = "Resolución de fecha 29-05-2026"
 CERT, INC = "03-06-2026", "01-06-2026"
 
+ADULTA = "Notifiqué entregando copia a persona adulta del domicilio"
+
 # (competencia, apercibimiento 1, código, observación, fecha certificación, fecha incorporación,
-#  reglas esperadas, consultas IA, propósito)
+#  reglas esperadas, consultas IA, propósito[, glosa]). Sin glosa se usa la positiva o la negativa.
 CASOS = [
     ("PENAL", "", "D2", f"{RES}, {CASA}", CERT, INC, "", "", "sin errores"),
     ("PENAL", "", "D11", f"{RES}, {CASA}", CERT, INC, "R02", "", "código no vigente en penal"),
@@ -58,6 +60,11 @@ CASOS = [
     ("FAMILIA", "", "D16", f"{RES}, su madre confirma que vive en el lugar, {CASA}", CERT, INC, "", "", "familia D16 con quién confirma"),
     ("PENAL", "", "D16", f"{RES}, {CASA}", CERT, INC, "", "", "R13 solo en familia"),
     ("PENAL", "", "D2", f"{RES}, se cita a la víctima a audiencia del 10-06-2026, {CASA}", CERT, INC, "", "", "R07 ignora la fecha de una citación"),
+    ("PENAL", "", "D2", f"Resolución de fecha 29052026, {CASA}", CERT, INC, "C05", "", "fecha sin separadores"),
+    ("PENAL", "", "D2", f"{RES}, imputado RUT 16012025-K, {CASA}", CERT, INC, "", "", "C05 ignora un RUT"),
+    ("LABORAL", "", "D3", f"{RES}, {CASA}", CERT, INC, "C06", "C06", "entrega a una persona sin indicar quién: lo decide la IA", ADULTA),
+    ("LABORAL", "", "D3", f"{RES}, recibe su hermana, {CASA}", CERT, INC, "", "", "entrega a la hermana", ADULTA),
+    ("LABORAL", "", "D3", f"{RES}, recibe la dueña del local, {CASA}", CERT, INC, "", "C06", "quién recibe con otras palabras: lo decide la IA", ADULTA),
 ]
 
 
@@ -68,10 +75,10 @@ def create(path):
     sheet.append(ENCABEZADOS)
     truth = book.create_sheet("Referencia")
     truth.append(["ID", "Reglas esperadas", "Consultas IA", "Propósito"])
-    for i, (materia, aper, codigo, obs, fecha, incorporacion, esperadas, consultas,
-            proposito) in enumerate(CASOS, 1):
+    for i, (materia, aper, codigo, obs, fecha, incorporacion, esperadas, consultas, proposito,
+            *glosa) in enumerate(CASOS, 1):
         ident = f"REGLA-{i:03}"
-        glosa = POSITIVA if codigo[0] in "DE" else NEGATIVA
+        glosa = glosa[0] if glosa else POSITIVA if codigo[0] in "DE" else NEGATIVA
         notificador = f"Funcionario Ficticio {'ABC'[i % 3]}"
         sheet.append([ident, materia, aper, "", "", "", notificador, codigo, glosa, obs, fecha,
                       incorporacion, f"ZONA {i % 4 + 1}"])

@@ -8,11 +8,11 @@
 
 [quien_informa]
 nombre = "Quién informa o recibe"
-reglas = ["R10", "R13"]
+reglas = ["R10", "R13", "C06"]
 
 [fechas_mal_escritas]
 nombre = "Fechas mal escritas"
-reglas = ["R05", "C02", "C03"]
+reglas = ["R05", "C02", "C03", "C05"]
 
 [descripcion_inmueble]
 nombre = "Descripción del inmueble"

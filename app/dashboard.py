@@ -85,7 +85,7 @@ with closing(connect()) as db:
                            "Alertas", "Por resolver"],
                     [total, f"{completed} / {selected}", queries, alerts, pending],
                     [None, "Filas con dictamen del modelo / filas con glosa y observación",
-                     "Casos que los términos de R06, R10 o R13 no resolvieron", None, None]):
+                     "Casos que los términos de las reglas con respaldo de IA no resolvieron", None, None]):
                 col.metric(label, value, help=help)
             st.caption(f"Hoja de origen · {lot['hoja']}")
             left, right = st.columns(2)

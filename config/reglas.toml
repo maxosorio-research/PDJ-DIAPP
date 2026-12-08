@@ -196,3 +196,46 @@ metodo = "D"
 severidad = "advertencia"
 campo = "observacion"
 orientacion = "Revise las fechas posteriores a la gestión: si corresponden a una próxima visita o citación, indíquelo con claridad."
+
+[C05]
+nombre = "Fecha escrita sin separadores"
+version = 1
+metodo = "T"
+severidad = "advertencia"
+campo = "observacion"
+orientacion = "Escriba las fechas con guion, en formato DD-MM-AAAA (por ejemplo 16-01-2025 y no 16012025)."
+# Ocho dígitos que forman una fecha válida, como 16012025. Complementa a R05 en todos los
+# códigos. No se marcan si los precede uno de estos términos a lo más ventana_exclusion
+# caracteres antes, ni si llevan dígito verificador («16012025-K»).
+excluir_si_precede = ["RUT", "RUN", "RIT", "RUC", "rol", "folio", "causa", "oficio", "N°", "Nº",
+                      "número", "teléfono", "fono", "celular", "cédula"]
+ventana_exclusion = 15
+
+[C06]
+nombre = "Entrega a una persona sin indicar quién recibe"
+version = 1
+metodo = "T"
+severidad = "advertencia"
+campo = "observacion"
+orientacion = "Si entrega la copia a otra persona, indique quién la recibe: su nombre, su relación con el notificado (madre, cónyuge, hijo) o su función (empleada, conserje)."
+# Se aplica a la tramitación positiva cuya glosa indica entrega a una persona, o a los códigos
+# de la lista. Los códigos quedan vacíos hasta que el CINJ indique cuáles exigen identificar a
+# quien recibe (pregunta P14); la notificación por cédula deja la copia en el domicilio.
+codigos = []
+glosa_entrega_a_persona = ["persona adulta", "mayor de edad", "entregué copia a",
+                           "entregando copia a", "en poder de"]
+identifica_persona = ["madre", "padre", "hijo", "hija", "cónyuge", "esposo", "esposa", "pareja",
+                      "conviviente", "hermano", "hermana", "abuelo", "abuela", "tío", "tía",
+                      "sobrino", "sobrina", "nieto", "nieta", "suegro", "suegra", "cuñado",
+                      "cuñada", "yerno", "nuera", "familiar", "vecino", "vecina", "conserj*",
+                      "portero", "portera", "guardia", "nana", "empleada", "empleado",
+                      "trabajador", "trabajadora", "encargado", "encargada", "secretaria",
+                      "recepcionista", "dueño de casa", "dueña de casa", "arrendatario",
+                      "arrendataria", "de nombre", "quien dice ser", "quien dijo ser",
+                      "quien se identifica", "quien se identificó", "identificad*", "RUT",
+                      "cédula de identidad"]
+respaldo_ia = true
+criterio_ia = """Cuando la copia se entrega a una persona distinta del notificado, la \
+observación indica quién la recibe. Basta cualquiera de estas formas: su nombre, su parentesco \
+o relación con el notificado, o el rol que cumple en el lugar (dueño, empleado, encargado u \
+otro)."""

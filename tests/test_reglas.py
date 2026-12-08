@@ -209,6 +209,32 @@ class ReglasTest(unittest.TestCase):
         self.assertEqual(reglas_de(observacion=f"Resolución de 03-06-2026, {CASA}",
                                    fecha_incorporacion=None), [])
 
+    def test_c05_fecha_sin_separador(self):
+        self.assertEqual(reglas_de(observacion=f"Resolución de fecha 29052026, {CASA}"), ["C05"])
+        [h] = revisar(observacion="Resolución de fecha 29052026 y 01012026.").hallazgos
+        self.assertEqual(h.evidencia, "29052026, 01012026")
+        self.assertEqual(reglas_de(codigo="B5", observacion="Domicilio cerrado, visita del 29052026."),
+                         ["C05"], "se aplica a todos los códigos")
+        for texto in ("Resolución de 29-05-2026, imputado RUT 16012025-K.",
+                      "Resolución de 29-05-2026, rut: 16012025, fono 29052026.",
+                      "Resolución de 29-05-2026, causa 12345678 y teléfono 912345678.",
+                      "Resolución de 29-05-2026, código 32132026 y folio 0101202612."):
+            with self.subTest(texto=texto):
+                self.assertEqual(reglas_de(observacion=texto), [])
+
+    def test_c06_quien_recibe(self):
+        adulta = dict(codigo="D3", glosa="Notifiqué entregando copia a persona adulta del domicilio")
+        self.assertEqual(consultas_de(**adulta), ["C06"])
+        self.assertEqual(reglas_de(**adulta), [], "sin términos decide la IA")
+        for texto in (f"Resolución de 29-05-2026, recibe su HERMANA, {CASA}",
+                      f"Resolución de 29-05-2026, la entrego a quien dijo ser la nana, {CASA}",
+                      f"Resolución de 29-05-2026, la recibe la Conserje, {CASA}"):
+            with self.subTest(texto=texto):
+                self.assertEqual(consultas_de(**adulta, observacion=texto), [])
+        self.assertEqual(consultas_de(), [], "la notificación por cédula no exige quién recibe")
+        self.assertEqual(consultas_de(**{**adulta, "codigo": "B3"}), [], "solo tramitación positiva")
+        self.assertEqual(consultas_de(**adulta, observacion="..."), [], "R03 marca la vacía")
+
     def test_hallazgo_lleva_los_datos_del_catalogo(self):
         [h] = aplicar(Certificacion(fila=2, codigo="D11", competencia="Penal", fecha="2026-06-03",
                                     observacion="Entregué copia de la resolución."), CATALOGO).hallazgos
@@ -226,8 +252,8 @@ class CatalogoTest(unittest.TestCase):
     def test_catalogo_del_proyecto_es_valido(self):
         self.assertEqual({d.id for d in CATALOGO},
                          {"R01", "R02", "R03", "R04", "R05", "R06", "R07", "R08", "R10", "R11",
-                          "R13", "C02", "C03", "C04"})
-        self.assertEqual({d.id for d in CATALOGO if d.respaldo_ia}, {"R06", "R10", "R13"})
+                          "R13", "C02", "C03", "C04", "C05", "C06"})
+        self.assertEqual({d.id for d in CATALOGO if d.respaldo_ia}, {"R06", "R10", "R13", "C06"})
 
     def test_regla_desconocida(self):
         with self.assertRaisesRegex(ValueError, "sin implementación: R99"):

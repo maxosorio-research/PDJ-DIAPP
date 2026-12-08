@@ -11,7 +11,7 @@ Fuentes: ficha de diseño y factibilidad, `Actividades_por_objetivo.pptx`, hoja 
 | T1 | Leer las exportaciones Excel del CINJ con sus 13 columnas | Ev. 2, lámina 7; hoja INPUT | Implementada (Fase 1) |
 | T2 | Seudonimizar al notificador y minimizar los datos | Ficha §9; Ev. 2, lámina 11 | Implementada: HMAC-SHA256 con clave local (Fase 1) |
 | T3 | Aplicar las reglas de validación del CINJ | Hoja REGLAS; actividades 1.2, 1.3 y 2.3 | Motor y catálogo versionado; R02, R03, R04, R05, R07, R08 y C02 a C04 (Fase 1); R01, R06, R10, R11 y R13 (Fase 2). Faltan R09 y R12 (P2). |
-| T4 | Analizar la observación con IA local cuando las reglas no bastan | `c2.txt`; Ev. 2, lámina 8 | Coherencia entre glosa y observación (pauta `coherencia-2`) y consultas de R06, R10 y R13 cuando sus términos no resuelven el caso (pauta `consulta-1`, Fase 2) |
+| T4 | Analizar la observación con IA local cuando las reglas no bastan | `c2.txt`; Ev. 2, lámina 8 | Coherencia entre glosa y observación (pauta `coherencia-2`) y consultas de R06, R10, R13 y C06 cuando sus términos no resuelven el caso (pauta `consulta-1`, Fase 2) |
 | T5 | Bandeja de revisión humana con historial de decisiones | Ficha §9, Responsabilidad | Implementada |
 | T6 | Comparar las alertas con la revisión manual y medir desempeño | Actividades 2.2, 2.4 y 2.5; meta de 80 % de concordancia | Matriz por regla y por tipo de error, kappa y equidad; comando `evaluar` y pestaña Evaluación (Fase 2), con las discrepancias caso a caso (Fase 3). Falta la muestra revisada (P7). |
 | T7 | Reporte general por tipo de error y campo | Actividad 3.1 | Implementado: Excel por tipo de error, regla, campo, competencia y zona; comando `reporte` y pestaña Reportes (Fase 3) |
@@ -67,13 +67,15 @@ Las reglas R01 a R13 vienen de la hoja REGLAS. Las filas «fecha» y «materia l
 | C02 ✓ | Fecha ausente o inválida | fecha de certificación | D | Antes `fecha_gestion.v1`. |
 | C03 ✓ | Fecha imposible en la observación | observación | D | Fechas como 31-02-2025. |
 | C04 ✓ | Fecha posterior a la certificación | observación, fecha de certificación | D | Antes `fecha_posterior.v1`. Respaldo de R07: se aplica cuando falta la fecha de incorporación o el código no es de tramitación positiva, para no duplicar alertas. Ver pregunta P3. |
+| C05 ✓ | Fecha escrita sin separadores | observación | T | Ocho dígitos que forman una fecha válida, como 16012025, en todos los códigos. No marca los precedidos por RUT, RIT, causa, teléfono u otro término de la lista ni los que llevan dígito verificador. Agregada tras la Fase 4 para el tipo «fechas mal escritas». |
+| C06 ✓ | Entrega a una persona sin indicar quién recibe | glosa, observación, código | T + IA | Tramitación positiva cuya glosa indica entrega a una persona («persona adulta», «mayor de edad», «entregué copia a») o cuyo código está en la lista. Sin nombre, parentesco ni función de quien recibe, decide la IA. No se aplica a la notificación por cédula. La lista de códigos queda vacía hasta P14. |
 
 Cobertura frente a los tipos de error de la base de calidad (1.382 observaciones de enero y marzo de 2025, Ev. 2, lámina 9):
 
 | Tipo de error | % | Reglas |
 |---|---|---|
-| Quién informa o recibe | 27,6 | R10 y R13 solo para algunos códigos. Falta una regla general. |
-| Fechas mal escritas | 22,3 | R05, C02, C03. Faltan formatos sin separador, como 16012025. |
+| Quién informa o recibe | 27,6 | R10, R13 y C06. C06 depende de que la glosa o la lista de códigos indique entrega a una persona (P14). |
+| Fechas mal escritas | 22,3 | R05, C02, C03, C05 |
 | Descripción del inmueble | 7,8 | Sin regla |
 | Supuestos legales | 7,5 | R13 (R12 pendiente de P2) |
 | Fechas futuras | 7,2 | R07, C04 |
@@ -180,3 +182,4 @@ El repositorio `maxosorio-research/PDJ-DIAPP` es **público**. El `.gitignore` f
 - **P11.** En R01, ¿una gestión negativa no puede nombrar el documento en ningún caso, por ejemplo «se concurre para notificar la demanda»? Hoy se alerta, siguiendo la hoja REGLAS al pie de la letra.
 - **P12.** ¿La retroalimentación individual se entrega con cada lote o por período, por ejemplo mensual? Un reporte por período necesita saber si cada Excel es una foto completa (P6), para no contar dos veces una certificación. ¿Quién revisa las alertas en la Bandeja antes de entregarla?
 - **P13.** En R07, ¿qué otras expresiones anuncian un evento futuro en las observaciones (por ejemplo «agenda», «plazo», «vence»)? Hoy la lista es conservadora para no ocultar fechas de documentos mal escritas.
+- **P14.** ¿Qué códigos de tramitación positiva corresponden a una entrega a una persona distinta del notificado y exigen indicar quién recibe? ¿Qué dicen sus glosas? C06 se activa hoy solo por la glosa («persona adulta», «mayor de edad», «entregué copia a»); en la base de ejemplo todas las filas son D2 por cédula y no le corresponde.
