@@ -15,6 +15,7 @@
 !*.cmd
 !*.ps1
 !datos_ejemplo/*.xlsx
+!datos_ejemplo/*.html
 
 # Nunca, aunque coincidan con lo anterior.
 .venv/

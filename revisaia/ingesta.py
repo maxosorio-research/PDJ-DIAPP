@@ -14,6 +14,7 @@ from revisaia import config, reglas
 from revisaia.almacenamiento import add_finding, add_query
 from revisaia.fechas import header_key, iso
 from revisaia.modelos import Certificacion
+from revisaia.reglas.observacion import tiene_palabras
 from revisaia.seudonimo import clave, huella, seudonimo
 
 INGEST_ERRORS = (OSError, ValueError, BadZipFile, KeyError)
@@ -134,7 +135,8 @@ def ingest(db, name, data, catalogo=None):
                        (digest, name, sheet, fingerprint))
             for r in records:
                 c = certificacion(r)
-                selected = bool(c.glosa and c.observacion)
+                # Sin palabras no hay relato que comparar con la glosa: R03 ya lo marca.
+                selected = bool(c.glosa) and tiene_palabras(c.observacion)
                 row = db.execute("""INSERT INTO filas(lote,fila,certificacion,glosa,observacion,
                     fecha,ia,competencia,codigo,apercibimientos,notificador,fecha_incorporacion,zona)
                     VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?)""", (

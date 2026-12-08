@@ -4,6 +4,9 @@ from revisaia.reglas.motor import Definicion, Duda, Revision, aplicar, cargar
 
 # Reglas que no pasan por el motor: la coherencia la evalúa la etapa de IA (revisaia/ia.py).
 EXTERNAS = {"C01": "Coherencia entre glosa y observación (IA)"}
+ORIENTACIONES_EXTERNAS = {"C01": "Revise que la observación respalde el resultado del código "
+                                 "informado; si la diligencia fue fallida o parcial, use el código "
+                                 "que corresponda."}
 
 
 def nombres(catalogo):
@@ -12,4 +15,10 @@ def nombres(catalogo):
     return {k: todas[k] for k in sorted(todas, key=lambda k: (not k.startswith("R"), k))}
 
 
-__all__ = ["Definicion", "Duda", "EXTERNAS", "Revision", "aplicar", "cargar", "nombres"]
+def orientaciones(catalogo):
+    """Identificador → cómo corregir el error, para la retroalimentación individual."""
+    return {**{d.id: d.orientacion for d in catalogo if d.orientacion}, **ORIENTACIONES_EXTERNAS}
+
+
+__all__ = ["Definicion", "Duda", "EXTERNAS", "Revision", "aplicar", "cargar", "nombres",
+           "orientaciones"]

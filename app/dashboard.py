@@ -3,23 +3,28 @@ import csv
 from io import StringIO
 
 import streamlit as st
+import streamlit.components.v1 as components
 
 from revisaia import config
 from revisaia.almacenamiento import connect
 from revisaia.evaluacion import buscar_lote, es_referencia_por_regla, evaluar_reglas, leer_referencia
 from revisaia.ia import process_ai
 from revisaia.ingesta import INGEST_ERRORS, ingest, reject
-from revisaia.reglas import EXTERNAS, cargar, nombres
+from revisaia.reglas import EXTERNAS, cargar, nombres, orientaciones
+from revisaia.reportes import (excel_general, html_individual, notificadores, reporte_general,
+                               retroalimentacion)
 from revisaia.taxonomia import cargar_taxonomia
 
 st.set_page_config(page_title="RevisaIA · CINJ", layout="wide")
 st.title("RevisaIA")
-page = st.radio("Vista", ["Resumen", "Ingestas", "Bandeja", "Análisis", "Evaluación"], horizontal=True)
+page = st.radio("Vista", ["Resumen", "Ingestas", "Bandeja", "Análisis", "Evaluación", "Reportes"], horizontal=True)
 try:
-    RULE_NAMES = nombres(cargar())
+    CATALOGO = cargar()
+    RULE_NAMES = nombres(CATALOGO)
     TIPOS = cargar_taxonomia(RULE_NAMES)
+    ORIENTACIONES = orientaciones(CATALOGO)
 except (OSError, ValueError) as exc:
-    RULE_NAMES, TIPOS = dict(EXTERNAS), []
+    RULE_NAMES, TIPOS, ORIENTACIONES = dict(EXTERNAS), [], {}
     st.warning(f"El catálogo de reglas o la taxonomía tienen un error y las importaciones se rechazarán: {exc}")
 METRICAS = {k: st.column_config.NumberColumn(format="%.2f")
             for k in ("precision", "sensibilidad", "f1", "acuerdo", "kappa", "tasa_alerta")}
@@ -144,7 +149,7 @@ with closing(connect()) as db:
             sin_tipo = sorted(set(por_regla) - {r for t in TIPOS for r in t.reglas})
             if sin_tipo:
                 st.caption(f"Reglas sin tipo de error en config/taxonomia.toml: {', '.join(sin_tipo)}")
-        else:
+        elif page == "Evaluación":
             st.caption("Compara las alertas del lote con una revisión manual. La hoja Referencia trae la "
                        "columna ID y, por certificación, «Reglas esperadas» o «Tipos de error».")
             uploaded = st.file_uploader("Planilla con hoja Referencia (si el lote importado no la trae)",
@@ -178,6 +183,13 @@ with closing(connect()) as db:
                 st.dataframe(result["reglas"], column_config=METRICAS, hide_index=True)
                 st.download_button("Descargar CSV por regla", as_csv(result["reglas"]),
                                    f"evaluacion_reglas_{lot['hash'][:8]}.csv", "text/csv")
+                st.subheader("Discrepancias con la referencia")
+                if result["discrepancias"]:
+                    st.caption("Falsas alertas y omisiones, caso a caso: son el insumo para ajustar "
+                               "los términos y parámetros de config/reglas.toml (actividad 2.5).")
+                    st.dataframe(result["discrepancias"], hide_index=True)
+                else:
+                    st.caption("Sin discrepancias en las combinaciones ya resueltas.")
             st.subheader("Por tipo de error")
             st.dataframe(result["tipos"], column_config=METRICAS, hide_index=True)
             st.subheader("Equidad")
@@ -187,3 +199,36 @@ with closing(connect()) as db:
             st.caption("VP: alerta correcta · FP: alerta sin error marcado · FN: error sin alerta · VN: sin "
                        "error ni alerta. Una muestra sintética mide el funcionamiento en esos ejemplos; la "
                        "evaluación institucional requiere la muestra revisada por personas (actividad 2.2).")
+        else:
+            st.subheader("Reporte general")
+            st.caption("Alertas vigentes: pendientes de revisión, confirmadas y reclasificadas. Los "
+                       "porcentajes se calculan sobre las certificaciones del lote.")
+            general = reporte_general(db, lot["hash"], RULE_NAMES, TIPOS)
+            resumen = dict(general["resumen"])
+            cols = st.columns(4)
+            for col, clave in zip(cols, ["Certificaciones revisadas", "Certificaciones con alerta vigente",
+                                         "Confirmadas", "Pendientes de revisión"]):
+                col.metric(clave, resumen[clave])
+            st.dataframe(general["tipos"], hide_index=True)
+            with st.expander("Por regla, campo, competencia y zona"):
+                for titulo, clave in (("Reglas", "reglas"), ("Campos", "campos"),
+                                      ("Competencia", "competencia"), ("Zona", "zona")):
+                    st.markdown(f"**{titulo}**")
+                    st.dataframe(general[clave], hide_index=True)
+            st.download_button("Descargar reporte general (Excel)", excel_general(general),
+                               f"reporte_general_{lot['hash'][:8]}.xlsx",
+                               "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")
+            st.subheader("Retroalimentación individual")
+            codigos = notificadores(db, lot["hash"])
+            if not codigos:
+                st.info("Este lote no trae la columna NOTIFICADOR.")
+                st.stop()
+            codigo = st.selectbox("Notificador (código seudonimizado)", codigos)
+            borrador = st.checkbox("Incluir alertas pendientes de revisión (borrador)")
+            datos = retroalimentacion(db, lot["hash"], codigo, RULE_NAMES, TIPOS, ORIENTACIONES, borrador)
+            html = html_individual(datos)
+            st.caption("Por defecto solo cuenta las alertas confirmadas o reclasificadas en la Bandeja. "
+                       "Se puede imprimir como PDF desde el navegador.")
+            st.download_button("Descargar retroalimentación (HTML)", html.encode("utf-8"),
+                               f"retroalimentacion_{codigo}.html", "text/html")
+            components.html(html, height=700, scrolling=True)

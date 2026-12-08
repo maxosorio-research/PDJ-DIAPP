@@ -9,6 +9,8 @@
 #              bloquean (pregunta P4 del plan).
 #   campo      columna de la planilla en la que está el error
 #   activa     false desactiva la regla sin borrarla
+#   orientacion  cómo corregir el error; la usa la retroalimentación individual. Cambiarla no
+#              cambia la detección ni exige subir la versión.
 #   respaldo_ia  true deriva a la IA local los casos que los términos no resuelven, con la
 #              pregunta de criterio_ia. Con false esos casos se alertan directamente.
 #
@@ -35,6 +37,7 @@ version = 1
 metodo = "T"  # la parte de apercibimientos es determinística y se registra como D
 severidad = "advertencia"
 campo = "observacion"
+orientacion = "En una gestión negativa no marque apercibimientos ni describa entregas o documentos: indique por qué no se pudo notificar."
 # Frases que describen una entrega. Se ignoran si las precede una negación («no se deja»).
 entrega = ["entregué", "dejé", "dejando", "hice entrega", "se entrega", "se deja", "recibe",
            "recibió", "firma", "firmó"]
@@ -45,6 +48,7 @@ version = 1
 metodo = "D"
 severidad = "advertencia"
 campo = "codigo"
+orientacion = "Los códigos D11 y D12 no están vigentes en materia penal: use el código que corresponda al resultado de la diligencia."
 codigos = ["D11", "D12"]
 competencias = ["penal"]
 
@@ -54,6 +58,7 @@ version = 1
 metodo = "D"
 severidad = "advertencia"
 campo = "observacion"
+orientacion = "Describa en la observación cómo se realizó la diligencia: lugar, persona que atiende y resultado."
 excluir_codigos = ["F2", "F3", "F4", "F5"]
 # Palabras de tres o más letras que debe tener la observación.
 minimo_palabras = 1
@@ -64,6 +69,7 @@ version = 1
 metodo = "D"
 severidad = "advertencia"
 campo = "apercibimientos"
+orientacion = "En materia penal, los códigos E1 a E3 llevan el apercibimiento del artículo 26; los demás códigos no lo llevan."
 competencias = ["penal"]
 codigos_con_apercibimiento = ["E1", "E2", "E3"]
 # Cómo se reconoce el apercibimiento 26 en las columnas APERCIBIMIENTO 1 a 4.
@@ -75,6 +81,7 @@ version = 1
 metodo = "T"
 severidad = "advertencia"
 campo = "observacion"
+orientacion = "Escriba las fechas con guion y año completo, en formato DD-MM-AAAA (por ejemplo 29-05-2026)."
 patron = '(?<!\d)\d{1,2}/\d{1,2}(?:/\d{2,4})?(?!\d)'
 
 [R06]
@@ -83,6 +90,7 @@ version = 1
 metodo = "T"
 severidad = "advertencia"
 campo = "observacion"
+orientacion = "Indique qué documento notificó (resolución, demanda, liquidación, acta u otro) y su fecha."
 # Usa la lista de documentos de [comun].
 respaldo_ia = true
 criterio_ia = """La observación indica qué documento se notificó o entregó: una resolución, \
@@ -91,10 +99,18 @@ palabras."""
 
 [R07]
 nombre = "Fecha igual o posterior a la incorporación"
-version = 1
+version = 2
 metodo = "D"
 severidad = "advertencia"
 campo = "observacion"
+orientacion = "La fecha de un documento notificado no puede ser igual o posterior a su incorporación: revise que esté bien escrita."
+# v2: no marca la fecha de un evento futuro, como una citación o una audiencia, cuando uno de
+# estos términos termina a lo más ventana_evento caracteres antes de la fecha. C04 no lo usa:
+# una próxima visita sigue siendo una fecha posterior a la gestión que conviene revisar.
+# «citación» no está: suele nombrar el documento notificado («citación de fecha…»).
+eventos_futuros = ["cita", "citan", "citad*", "audiencia", "comparecer", "comparecencia",
+                   "comparendo", "presentarse", "se presente"]
+ventana_evento = 30
 
 [R08]
 nombre = "Fecha con 10 o más años de antigüedad"
@@ -102,6 +118,7 @@ version = 1
 metodo = "D"
 severidad = "advertencia"
 campo = "observacion"
+orientacion = "Revise la fecha citada: tiene diez años o más respecto de la incorporación y puede estar mal escrita."
 anios = 10
 
 [R10]
@@ -110,6 +127,7 @@ version = 1
 metodo = "T"
 severidad = "advertencia"
 campo = "observacion"
+orientacion = "Si deja la copia con el conserje, indique que confirmó que la persona vive en el domicilio y que no se permitió el acceso."
 codigos = ["D2", "D4", "D10", "D16"]
 conserje = ["conserj*", "portero", "portera", "portería", "mayordomo"]
 # Se ignoran si las precede una negación («no confirma»).
@@ -131,6 +149,7 @@ version = 1
 metodo = "T"
 severidad = "advertencia"
 campo = "observacion"
+orientacion = "En una búsqueda sin resultado, consigne la verificación en el SII y en mapas (cartografía, Google Maps u otro). El código A2 exige dos mapas."
 codigos = ["A1", "A2", "A21"]
 sii = ["SII", "Servicio de Impuestos Internos"]
 # Cada término cuenta como un mapa distinto.
@@ -144,6 +163,7 @@ version = 1
 metodo = "T"
 severidad = "advertencia"
 campo = "observacion"
+orientacion = "En familia con código D16, indique quién confirmó o informó que la persona vive en el lugar."
 competencias = ["familia"]
 codigos = ["D16"]
 # Se ignoran si las precede una negación («no confirma»).
@@ -159,6 +179,7 @@ version = 1
 metodo = "D"
 severidad = "advertencia"
 campo = "fecha"
+orientacion = "Registre la fecha de la gestión en formato DD-MM-AAAA."
 
 [C03]
 nombre = "Fecha inexistente en la observación"
@@ -166,6 +187,7 @@ version = 1
 metodo = "D"
 severidad = "advertencia"
 campo = "observacion"
+orientacion = "Revise la fecha citada en la observación: no existe en el calendario."
 
 [C04]
 nombre = "Fecha posterior a la certificación (respaldo de R07)"
@@ -173,3 +195,4 @@ version = 1
 metodo = "D"
 severidad = "advertencia"
 campo = "observacion"
+orientacion = "Revise las fechas posteriores a la gestión: si corresponden a una próxima visita o citación, indíquelo con claridad."

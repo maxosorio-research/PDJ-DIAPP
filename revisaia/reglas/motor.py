@@ -56,6 +56,7 @@ class Definicion:
     campo: str
     activa: bool
     parametros: MappingProxyType
+    orientacion: str = ""
 
     @property
     def control(self):
@@ -82,6 +83,8 @@ def _definicion(ident, tabla, comun):
         raise ValueError(f"A la regla {ident} le falta: {', '.join(faltan)}")
     meta = {k: tabla.pop(k) for k in OBLIGATORIOS}
     activa = tabla.pop("activa", True)
+    # Texto para la retroalimentación individual: no cambia la detección ni la versión.
+    orientacion = str(tabla.pop("orientacion", "")).strip()
     if not isinstance(meta["version"], int) or meta["version"] < 1:
         raise ValueError(f"La versión de {ident} debe ser un entero positivo")
     if meta["metodo"] not in METODOS:
@@ -92,7 +95,7 @@ def _definicion(ident, tabla, comun):
         raise ValueError(f"La regla {ident} tiene respaldo_ia y le falta criterio_ia")
     _validar_patrones(ident, tabla)
     return Definicion(ident, **meta, activa=bool(activa),
-                      parametros=MappingProxyType({**comun, **tabla}))
+                      parametros=MappingProxyType({**comun, **tabla}), orientacion=orientacion)
 
 
 def cargar(ruta=None):

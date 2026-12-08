@@ -57,6 +57,7 @@ CASOS = [
     ("FAMILIA", "", "D16", f"{RES}, {CASA}", CERT, INC, "R13", "R13", "familia D16 sin indicar quién informa"),
     ("FAMILIA", "", "D16", f"{RES}, su madre confirma que vive en el lugar, {CASA}", CERT, INC, "", "", "familia D16 con quién confirma"),
     ("PENAL", "", "D16", f"{RES}, {CASA}", CERT, INC, "", "", "R13 solo en familia"),
+    ("PENAL", "", "D2", f"{RES}, se cita a la víctima a audiencia del 10-06-2026, {CASA}", CERT, INC, "", "", "R07 ignora la fecha de una citación"),
 ]
 
 

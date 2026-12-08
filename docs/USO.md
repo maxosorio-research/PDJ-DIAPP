@@ -16,6 +16,8 @@ El catálogo está en `config\reglas.toml`. Cada regla declara versión, método
 .\.venv\Scripts\python -m revisaia reglas
 ```
 
+Cada regla trae también una `orientacion`: cómo corregir el error, en el lenguaje de la retroalimentación individual. Cambiarla no cambia la detección ni exige subir la versión.
+
 Las reglas se aplican al importar. Un lote ya importado conserva las alertas de la versión con que se revisó. Si el catálogo tiene un error, la importación se rechaza y el motivo aparece en el historial de Ingestas.
 
 | Regla | Qué revisa |
@@ -26,12 +28,12 @@ Las reglas se aplican al importar. Un lote ya importado conserva las alertas de 
 | R04 | En penal, E1 a E3 sin apercibimiento 26, u otro código con ese apercibimiento |
 | R05 | Tramitación positiva con una fecha escrita con «/» |
 | R06 · IA | Tramitación positiva que no nombra el documento notificado |
-| R07 | Tramitación positiva con una fecha igual o posterior a la incorporación |
+| R07 | Tramitación positiva con una fecha igual o posterior a la incorporación, salvo la de un evento futuro («se cita… el 10-06-2026», «audiencia del…») |
 | R08 | Tramitación positiva con una fecha de 10 años o más antes de la incorporación |
 | R10 · IA | D2, D4, D10 o D16 con conserje, sin indicar que confirmó el domicilio y que se negó el acceso |
 | R11 | A1, A2 o A21 sin consignar SII, cartografía o mapas; A2 exige dos mapas distintos |
 | R13 · IA | Familia D16 sin indicar quién confirma o informa los supuestos legales |
-| C01 | Coherencia entre glosa y observación (IA, comando `ia`) |
+| C01 | Coherencia entre glosa y observación (IA, comando `ia`). No se evalúa si la observación no tiene palabras: ese caso lo marca R03 |
 | C02 | Fecha de certificación ausente o inválida |
 | C03 | Fecha inexistente en la observación, como 31-02-2026 |
 | C04 | Fecha posterior a la certificación, cuando R07 no se puede aplicar |
@@ -57,6 +59,21 @@ Ejecute desde PowerShell en la carpeta del proyecto:
 `evaluar` sin ruta compara la muestra de cuatro columnas. Con una planilla cuya hoja Referencia trae la columna ID y «Reglas esperadas» o «Tipos de error», entrega la matriz de confusión por regla y por tipo de error: verdaderos y falsos positivos, falsos negativos, verdaderos negativos, casos que esperan a la IA, precisión, sensibilidad, F1 y kappa de Cohen. Las reglas se escriben por su identificador (R01, C03) y los tipos por su nombre, separados por comas. Si la hoja Referencia está en otra planilla que la de certificaciones, se busca el lote más reciente que contiene todos sus ID; `--lote` permite indicar el comienzo del hash. Una regla esperada que el programa no implementa, como R12, aparece como error omitido.
 
 La pestaña Evaluación del dashboard hace lo mismo para el lote elegido, agrega el control de equidad por competencia y zona y permite descargar la tabla por regla en CSV. Para la muestra revisada de la actividad 2.2 basta una planilla con las columnas ID y Reglas esperadas (o Tipos de error), con una fila por certificación revisada, incluidas las que no tienen errores.
+
+Tanto el comando como la pestaña listan las **discrepancias** caso a caso: cada falsa alerta y cada omisión con su ID, regla y evidencia. Son el punto de partida para ajustar los términos y parámetros del catálogo (actividad 2.5). Después de un ajuste, suba la versión de la regla, importe otra vez la planilla de certificaciones y repita la evaluación.
+
+## Reportes
+
+El comando siguiente genera, para el último lote o el que indique `--lote`, el reporte general en Excel y un informe de retroalimentación por notificador. Se guardan en `datos_piloto\reportes\<lote>` o en la carpeta de `--salida`. Contienen datos institucionales: no los guarde en una carpeta versionada.
+
+```powershell
+.\.venv\Scripts\python -m revisaia reporte
+```
+
+- **Reporte general** (actividad 3.1): una hoja por tipo de error, regla, campo, competencia y zona, más el detalle de cada alerta. Cuenta como vigentes las alertas que nadie descartó en la Bandeja y separa las confirmadas, para distinguir lo detectado de lo validado. No identifica notificadores.
+- **Retroalimentación individual** (actividades 3.2 y 3.3): un HTML imprimible por código seudonimizado, con lo que más se repite, cómo corregirlo y las certificaciones afectadas con el fragmento de la observación. Compara con el promedio del equipo sin mostrar otros códigos. Solo cuenta las alertas confirmadas o reclasificadas en la Bandeja, para no devolver falsas alertas; `--incluir-pendientes` genera un borrador marcado como tal.
+
+La pestaña Reportes del dashboard muestra lo mismo y permite descargar ambos. `datos_ejemplo\Reporte_general_ejemplo.xlsx` y `datos_ejemplo\Retroalimentacion_ejemplo.html` son un ejemplo con la muestra sintética y una revisión simulada; se regeneran con `datos_ejemplo\ejemplo_reportes.py`.
 
 El modelo predeterminado es qwen2.5:7b-instruct. Ollama debe estar activo en el equipo. El argumento `--modelo` o la variable REVISAIA_MODELO permite seleccionar otro modelo instalado. La aplicación guarda el archivo original, el JSONL y las decisiones de revisión en disco local. REVISAIA_DATOS permite elegir otro directorio y mantener el piloto separado de la demostración. Ambas variables pueden definirse también en `.env` (vea `.env.example`).
 

@@ -37,15 +37,20 @@ def _expresion(terminos):
     return re.compile(r"(?<!\w)(?:" + "|".join(partes) + r")(?!\w)")
 
 
-def buscar(texto, terminos, negables=False):
-    """Fragmentos literales del texto que coinciden con algún término, sin importar tildes ni
-    mayúsculas. Con negables=True se descartan los precedidos por una negación."""
+def posiciones(texto, terminos, negables=False):
+    """Inicio y fin de cada coincidencia con algún término, sin importar tildes ni mayúsculas.
+    Con negables=True se descartan las precedidas por una negación."""
     terminos = tuple(t for t in terminos if t.strip())
     if not texto or not terminos:
         return []
     llano = plano(texto)
-    return [texto[m.start():m.end()] for m in _expresion(terminos).finditer(llano)
+    return [(m.start(), m.end()) for m in _expresion(terminos).finditer(llano)
             if not (negables and NEGACION.search(llano[max(0, m.start() - 30):m.start()]))]
+
+
+def buscar(texto, terminos, negables=False):
+    """Fragmentos literales del texto que coinciden con algún término."""
+    return [texto[i:j] for i, j in posiciones(texto, terminos, negables)]
 
 
 def pertenece(valor, opciones):

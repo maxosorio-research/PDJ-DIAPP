@@ -1,6 +1,6 @@
 # RevisaIA · Plan para construir el programa completo
 
-Versión del 05-12-2026. Complementa a [ARQUITECTURA.md](ARQUITECTURA.md), que describe la ingesta y el dashboard del prototipo actual. Este plan agrega lo que falta para cubrir las tareas del proyecto: el catálogo completo de reglas, la evaluación contra la revisión manual y los reportes.
+Versión del 08-12-2026. Complementa a [ARQUITECTURA.md](ARQUITECTURA.md), que describe la ingesta y el dashboard del prototipo actual. Este plan agrega lo que falta para cubrir las tareas del proyecto: el catálogo completo de reglas, la evaluación contra la revisión manual y los reportes.
 
 Fuentes: ficha de diseño y factibilidad, `Actividades_por_objetivo.pptx`, hoja REGLAS de `ejemplo base.xlsx`, presentación de la Evaluación 2, chats `c1.txt` y `c2.txt` y el código de `revisaia.py`.
 
@@ -13,9 +13,9 @@ Fuentes: ficha de diseño y factibilidad, `Actividades_por_objetivo.pptx`, hoja 
 | T3 | Aplicar las reglas de validación del CINJ | Hoja REGLAS; actividades 1.2, 1.3 y 2.3 | Motor y catálogo versionado; R02, R03, R04, R05, R07, R08 y C02 a C04 (Fase 1); R01, R06, R10, R11 y R13 (Fase 2). Faltan R09 y R12 (P2). |
 | T4 | Analizar la observación con IA local cuando las reglas no bastan | `c2.txt`; Ev. 2, lámina 8 | Coherencia entre glosa y observación (pauta `coherencia-2`) y consultas de R06, R10 y R13 cuando sus términos no resuelven el caso (pauta `consulta-1`, Fase 2) |
 | T5 | Bandeja de revisión humana con historial de decisiones | Ficha §9, Responsabilidad | Implementada |
-| T6 | Comparar las alertas con la revisión manual y medir desempeño | Actividades 2.2, 2.4 y 2.5; meta de 80 % de concordancia | Matriz por regla y por tipo de error, kappa y equidad; comando `evaluar` y pestaña Evaluación (Fase 2). Falta la muestra revisada (P7). |
-| T7 | Reporte general por tipo de error y campo | Actividad 3.1 | Parcial: gráficos por regla y por tipo de error |
-| T8 | Retroalimentación individual a cada notificador | Actividades 3.2 y 3.3 | Pendiente |
+| T6 | Comparar las alertas con la revisión manual y medir desempeño | Actividades 2.2, 2.4 y 2.5; meta de 80 % de concordancia | Matriz por regla y por tipo de error, kappa y equidad; comando `evaluar` y pestaña Evaluación (Fase 2), con las discrepancias caso a caso (Fase 3). Falta la muestra revisada (P7). |
+| T7 | Reporte general por tipo de error y campo | Actividad 3.1 | Implementado: Excel por tipo de error, regla, campo, competencia y zona; comando `reporte` y pestaña Reportes (Fase 3) |
+| T8 | Retroalimentación individual a cada notificador | Actividades 3.2 y 3.3 | Implementado: HTML imprimible por código seudonimizado, solo con alertas confirmadas, y ejemplo en `datos_ejemplo` (Fase 3). Ver P12. |
 | T9 | Ingesta diaria programada | `ARQUITECTURA.md` | Implementada |
 
 ## 2. Arquitectura
@@ -56,14 +56,14 @@ Las reglas R01 a R13 vienen de la hoja REGLAS. Las filas «fecha» y «materia l
 | R04 ✓ | Apercibimiento 26 improcedente | código, competencia, APER | D | E1 a E3 en penal exigen APER 26; el resto no debe tenerlo. Se reconoce el 26 en cualquiera de las columnas APERCIBIMIENTO 1–4. Ver pregunta P8. |
 | R05 ✓ | Fecha escrita con «/» | observación, código | T | Formato esperado DD-MM-AAAA. También detecta «29/05» sin año. |
 | R06 ✓ | Documento no mencionado | observación, código D/E | T + IA | Lista de documentos en `[comun]`, compartida con R01. Sin coincidencias, decide la IA. No se aplica a observaciones sin palabras, que ya marca R03. La «coherencia temporal» de la hoja la cubren R07 y R08. |
-| R07 ✓ | Fecha posterior a la incorporación | observación, fecha de incorporación | D | Marca fechas **iguales o posteriores** a la incorporación. En la base de ejemplo marca la fecha futura de una citación, que no es la de un documento: candidata a ajuste con patrones en la Fase 3. |
+| R07 ✓ | Fecha posterior a la incorporación | observación, fecha de incorporación | D | Marca fechas **iguales o posteriores** a la incorporación. Desde la v2 (Fase 3) ignora la fecha de un evento futuro: «cita», «audiencia», «comparecer» u otro término de `eventos_futuros` a lo más 30 caracteres antes de la fecha. Así desaparece la falsa alerta de una citación futura en la base de ejemplo. «Citación» no está en la lista porque suele nombrar el documento. Ver P13. |
 | R08 ✓ | Fecha con 10 o más años de antigüedad | observación, fecha de incorporación | D | Tramitación positiva, todas las materias. |
 | R09 | Conserje con número de departamento | observación, código, dirección | T | La exportación de 13 columnas no trae dirección. Ver pregunta P2. |
 | R10 ✓ | Conserje sin confirmar domicilio o acceso | observación, código D2, D4, D10, D16 | T + IA | Se aplica solo si la observación menciona al conserje. Exige las dos constancias, confirmación y negativa de acceso; si falta alguna, decide la IA. Ver pregunta P10. |
 | R11 ✓ | Sin consignación SII o mapas | observación, código A1, A2, A21 | T | SII, cartografía, Google Maps, Mapcity o Waze. La glosa A2 exige dos mapas distintos. Ver pregunta P9. |
 | R12 | Laboral positiva | observación, código, dirección | T + IA | Fojas, supuestos legales (D9, D10, D14), lugar y dirección. Depende de P2. |
 | R13 ✓ | Supuestos legales en Familia D16 | observación, competencia, código | T + IA | Expresiones de la hoja: «confirma», «informa», «información entregada por», «vive en el lugar», «supuestos legales». Sin coincidencias, decide la IA. |
-| C01 ✓ | Coherencia entre glosa y observación | glosa, observación | IA | Pauta `coherencia-2`. Sus alertas usan los controles `contradiccion`, `ambiguo` y `sin_dictamen`. |
+| C01 ✓ | Coherencia entre glosa y observación | glosa, observación | IA | Pauta `coherencia-2`. Sus alertas usan los controles `contradiccion`, `ambiguo` y `sin_dictamen`. Desde la Fase 3 no se evalúan las observaciones sin palabras, que ya marca R03: el modelo las declaraba ambiguas. Con qwen2.5:7b-instruct queda una falsa contradicción en `Muestra_reglas` (una búsqueda fallida que «recorre la calle completa»); ajustar la pauta conviene hacerlo con la muestra revisada (P7). |
 | C02 ✓ | Fecha ausente o inválida | fecha de certificación | D | Antes `fecha_gestion.v1`. |
 | C03 ✓ | Fecha imposible en la observación | observación | D | Fechas como 31-02-2025. |
 | C04 ✓ | Fecha posterior a la certificación | observación, fecha de certificación | D | Antes `fecha_posterior.v1`. Respaldo de R07: se aplica cuando falta la fecha de incorporación o el código no es de tramitación positiva, para no duplicar alertas. Ver pregunta P3. |
@@ -100,7 +100,7 @@ PDJ-DIAPP/
 │   ├── taxonomia.toml        ✓ tipos de error de la base de calidad ↔ reglas
 │   └── codigos.ejemplo.toml  # estructura de los 45 códigos; el catálogo real queda fuera del repositorio
 ├── revisaia/                 ✓ se ejecuta con `python -m revisaia`
-│   ├── cli.py                ✓ importar · diario · ia · evaluar · reglas (luego reporte)
+│   ├── cli.py                ✓ importar · diario · ia · evaluar · reglas · reporte
 │   ├── config.py             ✓ variables de entorno y .env
 │   ├── almacenamiento.py     ✓ esquema, migraciones, alertas (luego vistas Gold)
 │   ├── ingesta.py            ✓ lectura de las 13 columnas, bronze, escaneo diario
@@ -109,10 +109,10 @@ PDJ-DIAPP/
 │   ├── fechas.py             ✓ normalización de fechas y encabezados
 │   ├── ia.py                 ✓ cliente Ollama, pautas coherencia-2 y consulta-1, validación
 │   ├── taxonomia.py          ✓ tipos de error ↔ reglas
-│   ├── evaluacion.py         ✓ matriz por regla y por tipo, kappa, equidad
+│   ├── evaluacion.py         ✓ matriz por regla y por tipo, kappa, equidad, discrepancias
 │   ├── reglas/               ✓ motor.py, comun.py y un módulo por familia: codigos, observacion,
 │   │                         #   fechas, domicilio, familia (luego laboral)
-│   └── reportes/             # reporte general y retroalimentación individual
+│   └── reportes/             ✓ reporte general (Excel) y retroalimentación individual (HTML)
 ├── app/dashboard.py          ✓ Streamlit
 ├── scripts/                  ✓ Programar_ingesta.ps1
 ├── datos_ejemplo/            ✓ planillas sintéticas de 4 y 13 columnas con sus generadores
@@ -160,7 +160,7 @@ El repositorio `maxosorio-research/PDJ-DIAPP` es **público**. El `.gitignore` f
 | 0 · Repositorio | 4 dic ✓ | Crear la estructura, mover el código sin cambiar su comportamiento, primer push | `python -m revisaia importar` y `python -m revisaia evaluar` sobre la muestra sintética dan el mismo resultado que antes |
 | 1 · Esquema y reglas D | 4 dic ✓ | Lectura de las 13 columnas, seudonimización, motor de reglas, R02, R03, R04, R05, R07, R08, C03 y C04 | Cada regla tiene casos sintéticos positivos y negativos (`tests/test_reglas.py` y `Muestra_reglas.xlsx`). Cada alerta se rastrea hasta hoja, fila, regla y versión. |
 | 2 · Reglas T, IA y evaluación | 5 dic ✓ | R01, R06, R10, R11 y R13 con términos e IA de respaldo, taxonomía ↔ reglas, módulo y pestaña de evaluación | Matriz de confusión por regla sobre la muestra revisada. Probada con `Muestra_reglas.xlsx`; falta la muestra revisada por personas (P7). Insumo para las láminas de resultados de la Ev. 2 (12-12). |
-| 3 · Ajuste y reportes | 12–15 dic | Ajuste de las reglas con menor desempeño (2.5), reporte general (3.1), formato y ejemplo de retroalimentación individual (3.2 y 3.3) | El reporte individual muestra solo el código seudonimizado. Insumo para la Ev. 3 (15-12). |
+| 3 · Ajuste y reportes | 8 dic ✓ | Ajuste de las reglas con menor desempeño (2.5), reporte general (3.1), formato y ejemplo de retroalimentación individual (3.2 y 3.3) | El reporte individual muestra solo el código seudonimizado (prueba `test_retroalimentacion_muestra_solo_el_codigo_propio`). Ajustes: R07 v2 y C01 sin observaciones vacías; en la base de ejemplo ya no queda la falsa alerta de R07. El ajuste con datos reales espera la muestra revisada (P7). Insumo para la Ev. 3 (15-12). |
 | 4 · Cierre | 16–22 dic | Documentación, catálogo de reglas legible, entorno reproducible | El entorno se recrea desde cero y las pruebas pasan. Insumo para el informe final (22-12). |
 
 ## 8. Preguntas abiertas para el CINJ y el equipo
@@ -176,3 +176,5 @@ El repositorio `maxosorio-research/PDJ-DIAPP` es **público**. El `.gitignore` f
 - **P9.** En R11, ¿«la glosa A2 exige dos mapas» significa dos herramientas distintas (por ejemplo Google Maps y Mapcity)? ¿El SII cuenta como una de ellas? Hoy se exigen dos mapas distintos y el SII no cuenta como mapa.
 - **P10.** En R10, ¿deben constar las dos cosas, que el conserje confirmó el domicilio y que se negó el acceso, o basta una? Hoy se exigen ambas.
 - **P11.** En R01, ¿una gestión negativa no puede nombrar el documento en ningún caso, por ejemplo «se concurre para notificar la demanda»? Hoy se alerta, siguiendo la hoja REGLAS al pie de la letra.
+- **P12.** ¿La retroalimentación individual se entrega con cada lote o por período, por ejemplo mensual? Un reporte por período necesita saber si cada Excel es una foto completa (P6), para no contar dos veces una certificación. ¿Quién revisa las alertas en la Bandeja antes de entregarla?
+- **P13.** En R07, ¿qué otras expresiones anuncian un evento futuro en las observaciones (por ejemplo «agenda», «plazo», «vence»)? Hoy la lista es conservadora para no ocultar fechas de documentos mal escritas.

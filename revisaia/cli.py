@@ -10,6 +10,8 @@ from revisaia.evaluacion import (buscar_lote, es_referencia_por_regla, evaluar_r
                                  formatear, leer_referencia)
 from revisaia.ia import process_ai
 from revisaia.ingesta import INGEST_ERRORS, daily, ingest, reject
+from revisaia.reportes import (elegir_lote, excel_general, html_individual, notificadores,
+                               reporte_general, retroalimentacion)
 from revisaia.taxonomia import cargar_taxonomia
 
 
@@ -43,13 +45,36 @@ def evaluar(conn, ruta, lote):
     print(formatear(evaluar_reglas(conn, lote_hallado, referencia, nombres, tipos)))
 
 
+def reportar(conn, lote, salida, incluir_pendientes):
+    """Escribe el reporte general en Excel y una retroalimentación HTML por notificador."""
+    lote = elegir_lote(conn, lote)
+    catalogo = reglas.cargar()
+    nombres = reglas.nombres(catalogo)
+    tipos = cargar_taxonomia(nombres)
+    carpeta = salida or config.DATA / "reportes" / lote[:12]
+    (carpeta / "retroalimentacion").mkdir(parents=True, exist_ok=True)
+    general = carpeta / "reporte_general.xlsx"
+    general.write_bytes(excel_general(reporte_general(conn, lote, nombres, tipos)))
+    codigos = notificadores(conn, lote)
+    for codigo in codigos:
+        datos = retroalimentacion(conn, lote, codigo, nombres, tipos, reglas.orientaciones(catalogo),
+                                  incluir_pendientes)
+        (carpeta / "retroalimentacion" / f"{codigo}.html").write_text(html_individual(datos),
+                                                                     encoding="utf-8")
+    print(f"Reporte general: {general}")
+    print(f"Retroalimentación: {len(codigos)} notificadores en {carpeta / 'retroalimentacion'}")
+
+
 def main(argv=None):
     cli = argparse.ArgumentParser(prog="python -m revisaia", description=__doc__)
-    cli.add_argument("accion", choices=["importar", "diario", "ia", "evaluar", "reglas"])
+    cli.add_argument("accion", choices=["importar", "diario", "ia", "evaluar", "reglas", "reporte"])
     cli.add_argument("ruta", type=Path, nargs="?")
     cli.add_argument("--modelo", default=config.MODEL)
     cli.add_argument("--limite", type=int, default=0, help="Máximo de casos IA, 0 procesa todos")
-    cli.add_argument("--lote", help="evaluar: comienzo del hash del lote, si no es la misma planilla")
+    cli.add_argument("--lote", help="evaluar y reporte: comienzo del hash del lote")
+    cli.add_argument("--salida", type=Path, help="reporte: carpeta de destino")
+    cli.add_argument("--incluir-pendientes", action="store_true",
+                     help="reporte: la retroalimentación incluye alertas aún no revisadas (borrador)")
     args = cli.parse_args(argv)
     if args.limite < 0 or (args.accion in ("importar", "evaluar") and args.ruta
                            and not args.ruta.is_file()) or (args.accion == "importar" and not args.ruta):
@@ -63,6 +88,12 @@ def main(argv=None):
                 print(ingest(conn, args.ruta.name, args.ruta.read_bytes()))
             except INGEST_ERRORS as exc:
                 print(f"Rechazado: {reject(conn, args.ruta.name, exc)}")
+                raise SystemExit(1)
+        elif args.accion == "reporte":
+            try:
+                reportar(conn, args.lote, args.salida, args.incluir_pendientes)
+            except (OSError, ValueError) as exc:
+                print(f"No se pudo generar el reporte: {exc}")
                 raise SystemExit(1)
         elif args.accion == "evaluar":
             try:

@@ -150,10 +150,12 @@ def evaluar_reglas(db, lote, referencia, nombres, tipos):
                 raise ValueError(f"El ID {r['certificacion']} aparece más de una vez en el lote")
             filas[r["certificacion"]] = dict(r)
     alertas, metodos = defaultdict(set), defaultdict(lambda: defaultdict(int))
-    for a in db.execute("SELECT a.registro,a.regla,a.metodo FROM alertas a JOIN filas f "
-                        "ON f.id=a.registro WHERE f.lote=?", (lote,)):
+    evidencias = {}
+    for a in db.execute("SELECT a.registro,a.regla,a.metodo,a.evidencia,a.motivo FROM alertas a "
+                        "JOIN filas f ON f.id=a.registro WHERE f.lote=?", (lote,)):
         alertas[a["registro"]].add(a["regla"])
         metodos[a["regla"]][a["metodo"]] += 1
+        evidencias.setdefault((a["registro"], a["regla"]), (a["evidencia"], a["motivo"]))
     pendientes = defaultdict(set)
     for c in db.execute("SELECT c.registro,c.regla FROM consultas c JOIN filas f ON f.id=c.registro "
                         "WHERE f.lote=? AND c.estado='Pendiente'", (lote,)):
@@ -167,7 +169,8 @@ def evaluar_reglas(db, lote, referencia, nombres, tipos):
             return True
         return None if pendientes[fila["id"]] & set(reglas) else False
 
-    resultado = {"lote": lote, "filas": len(filas), "reglas": [], "tipos": [], "equidad": {}}
+    resultado = {"lote": lote, "filas": len(filas), "reglas": [], "tipos": [], "equidad": {},
+                 "discrepancias": []}
     unidades_por_fila = defaultdict(list)
     if referencia.reglas:
         mencionadas = {r for marcadas in referencia.reglas.values() for r in marcadas}
@@ -178,6 +181,12 @@ def evaluar_reglas(db, lote, referencia, nombres, tipos):
                 unidad = (regla in referencia.reglas[ident], predicho(fila, [regla]))
                 unidades.append(unidad)
                 unidades_por_fila[ident].append(unidad)
+                if unidad[1] is not None and unidad[0] != unidad[1]:
+                    evidencia, motivo = evidencias.get((fila["id"], regla), (None, None))
+                    resultado["discrepancias"].append({
+                        "id": ident, "regla": regla,
+                        "tipo": "Falsa alerta (FP)" if unidad[1] else "Omisión (FN)",
+                        "evidencia": evidencia, "motivo": motivo})
             alertas_regla = metodos.get(regla, {})
             resultado["reglas"].append({
                 "regla": regla, "nombre": nombres.get(regla, "Sin implementar"), **_matriz(unidades),
@@ -225,6 +234,11 @@ def formatear(resultado):
             lineas.append(f"{str(f[clave])[:26]:26} {f['vp']:>4} {f['fp']:>4} {f['fn']:>4} {f['vn']:>4} "
                           f"{f['pendientes']:>5} {num(f['precision']):>5} {num(f['sensibilidad']):>5} "
                           f"{num(f['f1']):>5} {num(f['kappa']):>6}")
+    if resultado["discrepancias"]:
+        lineas += ["", "Discrepancias con la referencia (casos para ajustar las reglas)"]
+        for d in resultado["discrepancias"]:
+            detalle = f" · {d['evidencia']}" if d["evidencia"] else ""
+            lineas.append(f"{d['id']:14} {d['regla']:4} {d['tipo']}{detalle}"[:110])
     return "\n".join(lineas)
 
 

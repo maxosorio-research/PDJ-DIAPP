@@ -123,7 +123,7 @@ class EvaluacionReglasTest(BaseTemporal):
     def test_antes_de_la_ia_las_consultas_quedan_pendientes(self):
         resultado = self.evaluar()
         por_regla = {f["regla"]: f for f in resultado["reglas"]}
-        self.assertEqual(resultado["filas"], 36)
+        self.assertEqual(resultado["filas"], 37)
         self.assertEqual({r: por_regla[r]["pendientes"] for r in ("R06", "R10", "R13")},
                          {"R06": 2, "R10": 2, "R13": 1})
         self.assertEqual(por_regla["C01"]["pendientes"],
@@ -151,7 +151,7 @@ class EvaluacionReglasTest(BaseTemporal):
         equidad = self.evaluar()["equidad"]
         self.assertEqual({g["competencia"] for g in equidad["competencia"]},
                          {"PENAL", "FAMILIA", "LABORAL", "COBRANZA"})
-        self.assertEqual(sum(g["filas"] for g in equidad["zona"]), 36)
+        self.assertEqual(sum(g["filas"] for g in equidad["zona"]), 37)
         for grupo in equidad["zona"]:
             self.assertAlmostEqual(grupo["tasa_alerta"], grupo["con_alerta"] / grupo["filas"])
 
@@ -187,6 +187,17 @@ class EvaluacionReglasTest(BaseTemporal):
         resultado = self.evaluar(leer_referencia(data, TIPOS), data)
         [r12] = [f for f in resultado["reglas"] if f["regla"] == "R12"]
         self.assertEqual((r12["nombre"], r12["fn"]), ("Sin implementar", 1))
+        self.assertIn({"id": "REGLA-001", "regla": "R12", "tipo": "Omisión (FN)",
+                       "evidencia": None, "motivo": None}, resultado["discrepancias"])
+
+    def test_discrepancias_caso_a_caso(self):
+        self.assertEqual(self.evaluar()["discrepancias"], [], "las consultas pendientes no cuentan")
+        data = libro_referencia(["ID", "Reglas esperadas"], [["REGLA-002", ""], ["REGLA-001", "R02"]])
+        resultado = self.evaluar(leer_referencia(data, TIPOS), data)
+        por_tipo = {(d["id"], d["regla"]): d for d in resultado["discrepancias"]}
+        self.assertEqual(por_tipo[("REGLA-002", "R02")]["tipo"], "Falsa alerta (FP)")
+        self.assertEqual(por_tipo[("REGLA-002", "R02")]["evidencia"], "D11")
+        self.assertEqual(por_tipo[("REGLA-001", "R02")]["tipo"], "Omisión (FN)")
 
     def test_comando_evaluar(self):
         salida = StringIO()

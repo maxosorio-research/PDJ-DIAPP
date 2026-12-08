@@ -2,7 +2,7 @@
 from datetime import date
 
 from revisaia.fechas import extract_dates
-from revisaia.reglas.comun import dma, es_positiva, fechas_validas, restar_anios
+from revisaia.reglas.comun import dma, es_positiva, fechas_validas, posiciones, restar_anios
 from revisaia.reglas.motor import regla
 
 
@@ -37,11 +37,29 @@ def fecha_posterior_certificacion(c, p):
     return None
 
 
+def fechas_de_eventos(texto, terminos, ventana):
+    """Inicio de las fechas que anuncian un evento futuro: un término de la lista («cita»,
+    «audiencia») termina a lo más `ventana` caracteres antes de la fecha, sin otra fecha entre
+    ambos. Esas fechas no son las de un documento."""
+    coincidencias = posiciones(texto, terminos)
+    eventos, anterior = set(), 0
+    if not coincidencias:
+        return eventos
+    for d in extract_dates(texto):
+        desde = max(anterior, d["inicio"] - ventana)
+        if any(desde <= fin <= d["inicio"] for _, fin in coincidencias):
+            eventos.add(d["inicio"])
+        anterior = d["fin"]
+    return eventos
+
+
 @regla("R07")
 def fecha_posterior_incorporacion(c, p):
     if not compara_con_incorporacion(c, p):
         return None
-    tardias = [d["texto"] for d in fechas_validas(c.observacion) if d["fecha"] >= c.fecha_incorporacion]
+    eventos = fechas_de_eventos(c.observacion, p["eventos_futuros"], p["ventana_evento"])
+    tardias = [d["texto"] for d in fechas_validas(c.observacion)
+               if d["fecha"] >= c.fecha_incorporacion and d["inicio"] not in eventos]
     if tardias:
         return ", ".join(tardias), (f"Fecha igual o posterior a la incorporación del "
                                     f"{dma(c.fecha_incorporacion)}. Verificar si es la fecha de un documento.")

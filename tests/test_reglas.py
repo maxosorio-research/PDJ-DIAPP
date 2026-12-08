@@ -129,6 +129,20 @@ class ReglasTest(unittest.TestCase):
         self.assertEqual(reglas_de(observacion=f"Resolución de 2 de junio de 2026, {CASA}"), ["R07"])
         self.assertEqual(reglas_de(observacion=f"Resolución de 31 de mayo del 2026, {CASA}"), [])
 
+    def test_r07_ignora_la_fecha_de_un_evento_futuro(self):
+        for texto in ("Resolución de 29-05-2026, se cita a la víctima al servicio el 10-06-2026.",
+                      "Resolución de 29-05-2026, queda citado a AUDIENCIA del 10-06-2026.",
+                      "Resolución de 29-05-2026, debe comparecer el 10 de junio de 2026."):
+            with self.subTest(texto=texto):
+                self.assertEqual(reglas_de(observacion=texto), [])
+        for texto in ("Resolución de 05-06-2026, cita al requerido.",  # la fecha va antes
+                      "Se cita a audiencia; notifiqué la resolución de fecha 05-06-2026.",
+                      "Audiencia del 10-06-2026 y resolución del 05-06-2026."):
+            with self.subTest(texto=texto):
+                self.assertEqual(reglas_de(observacion=texto), ["R07"])
+        [h] = revisar(observacion="Audiencia del 10-06-2026 y resolución del 05-06-2026.").hallazgos
+        self.assertEqual((h.evidencia, h.control), ("05-06-2026", "R07.v2"))
+
     def test_r08_fecha_con_diez_anios_o_mas(self):
         self.assertEqual(reglas_de(observacion=f"Resolución de 01-06-2016, {CASA}"), ["R08"])
         self.assertEqual(reglas_de(observacion=f"Resolución de 02-06-2016, {CASA}"), [])
