@@ -10,7 +10,7 @@ La exportación del CINJ trae 13 columnas: ID, COMPETENCIA, APERCIBIMIENTO 1 a 4
 
 ## Reglas
 
-El catálogo está en `config\reglas.toml`. Cada regla declara versión, método (D determinística, T texto, IA), severidad, campo afectado y sus parámetros, por ejemplo los códigos, las competencias o las listas de términos que busca en la observación. Los términos no distinguen tildes ni mayúsculas, aceptan el plural, y con «*» al final aceptan cualquier terminación. Se pueden ajustar ahí sin modificar el código. Después de cambiar un parámetro, suba la versión de la regla: cada alerta guarda la regla y la versión que la generaron. Para comprobar que el catálogo y la taxonomía son válidos:
+El catálogo está en `config\reglas.toml`. Cada regla declara versión, método (D determinística, T texto, IA), severidad, campo afectado y sus parámetros, por ejemplo los códigos, las competencias o las listas de términos que busca en la observación. Los términos no distinguen tildes ni mayúsculas, aceptan el plural, y con «*» al final aceptan cualquier terminación. Se pueden ajustar ahí sin modificar el código. Después de cambiar un parámetro, suba la versión de la regla: cada alerta guarda la regla y la versión que la generaron. El catálogo legible de todas las reglas está en `docs\CATALOGO_REGLAS.md`. Para comprobar que el catálogo y la taxonomía son válidos:
 
 ```powershell
 .\.venv\Scripts\python -m revisaia reglas
@@ -95,4 +95,16 @@ El historial de Ingestas registra archivos repetidos, escaneos vacíos y rechazo
 
 Una base creada por una versión anterior se actualiza sola al abrirla: agrega las columnas y la tabla de consultas nuevas y renombra los controles antiguos (`fecha_gestion.v1` pasa a C02.v1 y `fecha_posterior.v1` a C04.v1) sin perder las decisiones.
 
-Para recrear el entorno use Python 3.14, ejecute `python -m venv .venv` y luego `.\.venv\Scripts\python -m pip install -r requirements.txt`. Los comandos se ejecutan desde la carpeta del proyecto. Las pruebas automáticas se corren con `.\.venv\Scripts\python -m unittest`. Las muestras sintéticas se regeneran con `datos_ejemplo\muestra.py` y `datos_ejemplo\muestra_reglas.py`.
+## Instalación y mantenimiento
+
+Para crear o recrear el entorno instale Python 3.14 y ejecute desde la carpeta del proyecto:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File scripts\Instalar.ps1
+```
+
+El script crea `.venv` si no existe, instala las versiones exactas de `requirements-lock.txt`, comprueba el catálogo, corre las pruebas e informa si Ollama tiene el modelo configurado. Con `-Recrear` borra `.venv` y lo crea de nuevo. No toca `datos_piloto` ni el `.env`. `requirements.txt` lista solo las dependencias directas; si las actualiza, regenere el archivo de versiones exactas con `.\.venv\Scripts\python -m pip freeze` y vuelva a correr las pruebas.
+
+Las pruebas automáticas se corren con `.\.venv\Scripts\python -m unittest`. Las muestras sintéticas se regeneran con `datos_ejemplo\muestra.py` y `datos_ejemplo\muestra_reglas.py`, y el ejemplo de reportes con `datos_ejemplo\ejemplo_reportes.py`.
+
+**Catálogo legible.** `docs\CATALOGO_REGLAS.md` resume cada regla, sus parámetros, el criterio para la IA y la orientación al notificador. Se genera desde `config\reglas.toml` y `config\taxonomia.toml` con `.\.venv\Scripts\python -m revisaia catalogo`. Después de cambiar cualquiera de los dos, regénerelo: una prueba falla si quedó desactualizado.

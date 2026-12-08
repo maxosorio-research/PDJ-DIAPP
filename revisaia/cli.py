@@ -4,7 +4,7 @@ from contextlib import closing
 import json
 from pathlib import Path
 
-from revisaia import config, reglas
+from revisaia import catalogo, config, reglas
 from revisaia.almacenamiento import connect
 from revisaia.evaluacion import (buscar_lote, es_referencia_por_regla, evaluar_reglas, evaluate,
                                  formatear, leer_referencia)
@@ -67,12 +67,12 @@ def reportar(conn, lote, salida, incluir_pendientes):
 
 def main(argv=None):
     cli = argparse.ArgumentParser(prog="python -m revisaia", description=__doc__)
-    cli.add_argument("accion", choices=["importar", "diario", "ia", "evaluar", "reglas", "reporte"])
+    cli.add_argument("accion", choices=["importar", "diario", "ia", "evaluar", "reglas", "reporte", "catalogo"])
     cli.add_argument("ruta", type=Path, nargs="?")
     cli.add_argument("--modelo", default=config.MODEL)
     cli.add_argument("--limite", type=int, default=0, help="Máximo de casos IA, 0 procesa todos")
     cli.add_argument("--lote", help="evaluar y reporte: comienzo del hash del lote")
-    cli.add_argument("--salida", type=Path, help="reporte: carpeta de destino")
+    cli.add_argument("--salida", type=Path, help="reporte: carpeta de destino; catalogo: archivo .md")
     cli.add_argument("--incluir-pendientes", action="store_true",
                      help="reporte: la retroalimentación incluye alertas aún no revisadas (borrador)")
     args = cli.parse_args(argv)
@@ -81,6 +81,11 @@ def main(argv=None):
         cli.error("Compruebe la ruta y el límite")
     if args.accion == "reglas":
         mostrar_reglas()
+        return
+    if args.accion == "catalogo":
+        destino = args.salida or catalogo.DESTINO
+        destino.write_text(catalogo.markdown(), encoding="utf-8", newline="\n")
+        print(f"Catálogo legible: {destino}")
         return
     with closing(connect()) as conn:
         if args.accion == "importar":

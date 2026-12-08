@@ -1,6 +1,6 @@
 # RevisaIA · Plan para construir el programa completo
 
-Versión del 08-12-2026. Complementa a [ARQUITECTURA.md](ARQUITECTURA.md), que describe la ingesta y el dashboard del prototipo actual. Este plan agrega lo que falta para cubrir las tareas del proyecto: el catálogo completo de reglas, la evaluación contra la revisión manual y los reportes.
+Versión del 08-12-2026. Complementa a [ARQUITECTURA.md](ARQUITECTURA.md), que describe el programa construido, y a [CATALOGO_REGLAS.md](CATALOGO_REGLAS.md), que detalla los criterios de cada regla. Este plan registra cómo se cubrieron las tareas del proyecto, en qué fase, y las preguntas que siguen abiertas.
 
 Fuentes: ficha de diseño y factibilidad, `Actividades_por_objetivo.pptx`, hoja REGLAS de `ejemplo base.xlsx`, presentación de la Evaluación 2, chats `c1.txt` y `c2.txt` y el código de `revisaia.py`.
 
@@ -91,16 +91,18 @@ Estructura objetivo. Los elementos marcados con ✓ existen. Cada componente es 
 ```text
 PDJ-DIAPP/
 ├── README.md                 ✓
-├── requirements.txt          ✓ dependencias con versión fija
+├── requirements.txt          ✓ dependencias directas con versión fija
+├── requirements-lock.txt     ✓ versiones exactas de todas las dependencias
 ├── .gitignore                ✓ lista de permitidos: ningún dato institucional
 ├── Abrir_RevisaIA.cmd        ✓ abre el dashboard con doble clic
 ├── .env.example              ✓ REVISAIA_DATOS, REVISAIA_MODELO, REVISAIA_CLAVE_SEUDONIMO
 ├── config/
 │   ├── reglas.toml           ✓ id, nombre, versión, método, severidad, campo, parámetros y criterio_ia
 │   ├── taxonomia.toml        ✓ tipos de error de la base de calidad ↔ reglas
-│   └── codigos.ejemplo.toml  # estructura de los 45 códigos; el catálogo real queda fuera del repositorio
+│   └── codigos.ejemplo.toml  # no se hizo: el catálogo real de códigos queda fuera del repositorio
 ├── revisaia/                 ✓ se ejecuta con `python -m revisaia`
-│   ├── cli.py                ✓ importar · diario · ia · evaluar · reglas · reporte
+│   ├── cli.py                ✓ importar · diario · ia · evaluar · reglas · reporte · catalogo
+│   ├── catalogo.py           ✓ genera docs/CATALOGO_REGLAS.md
 │   ├── config.py             ✓ variables de entorno y .env
 │   ├── almacenamiento.py     ✓ esquema, migraciones, alertas (luego vistas Gold)
 │   ├── ingesta.py            ✓ lectura de las 13 columnas, bronze, escaneo diario
@@ -114,10 +116,10 @@ PDJ-DIAPP/
 │   │                         #   fechas, domicilio, familia (luego laboral)
 │   └── reportes/             ✓ reporte general (Excel) y retroalimentación individual (HTML)
 ├── app/dashboard.py          ✓ Streamlit
-├── scripts/                  ✓ Programar_ingesta.ps1
+├── scripts/                  ✓ Instalar.ps1 y Programar_ingesta.ps1
 ├── datos_ejemplo/            ✓ planillas sintéticas de 4 y 13 columnas con sus generadores
 ├── tests/                    ✓ pruebas con datos sintéticos y casos positivos y negativos por regla
-└── docs/                     ✓ ARQUITECTURA.md, USO.md, este plan (luego catálogo de reglas legible)
+└── docs/                     ✓ ARQUITECTURA.md, USO.md, CATALOGO_REGLAS.md y este plan
 ```
 
 Se descartó por ahora el diseño `src/` con `pyproject.toml`: exigía instalar el paquete en el entorno, y el dashboard, la tarea programada y las pruebas funcionan igual ejecutándose desde la carpeta del proyecto. Por el mismo motivo la configuración usa TOML, que Python 3.14 lee sin dependencias, en lugar de YAML.
@@ -161,7 +163,7 @@ El repositorio `maxosorio-research/PDJ-DIAPP` es **público**. El `.gitignore` f
 | 1 · Esquema y reglas D | 4 dic ✓ | Lectura de las 13 columnas, seudonimización, motor de reglas, R02, R03, R04, R05, R07, R08, C03 y C04 | Cada regla tiene casos sintéticos positivos y negativos (`tests/test_reglas.py` y `Muestra_reglas.xlsx`). Cada alerta se rastrea hasta hoja, fila, regla y versión. |
 | 2 · Reglas T, IA y evaluación | 5 dic ✓ | R01, R06, R10, R11 y R13 con términos e IA de respaldo, taxonomía ↔ reglas, módulo y pestaña de evaluación | Matriz de confusión por regla sobre la muestra revisada. Probada con `Muestra_reglas.xlsx`; falta la muestra revisada por personas (P7). Insumo para las láminas de resultados de la Ev. 2 (12-12). |
 | 3 · Ajuste y reportes | 8 dic ✓ | Ajuste de las reglas con menor desempeño (2.5), reporte general (3.1), formato y ejemplo de retroalimentación individual (3.2 y 3.3) | El reporte individual muestra solo el código seudonimizado (prueba `test_retroalimentacion_muestra_solo_el_codigo_propio`). Ajustes: R07 v2 y C01 sin observaciones vacías; en la base de ejemplo ya no queda la falsa alerta de R07. El ajuste con datos reales espera la muestra revisada (P7). Insumo para la Ev. 3 (15-12). |
-| 4 · Cierre | 16–22 dic | Documentación, catálogo de reglas legible, entorno reproducible | El entorno se recrea desde cero y las pruebas pasan. Insumo para el informe final (22-12). |
+| 4 · Cierre | 8 dic ✓ | Documentación, catálogo de reglas legible, entorno reproducible | El entorno se recrea desde cero y las pruebas pasan: `scripts\Instalar.ps1` en una copia limpia del repositorio instaló `requirements-lock.txt` y pasaron las 96 pruebas. `ARQUITECTURA.md` describe ahora el programa construido. Insumo para el informe final (22-12). |
 
 ## 8. Preguntas abiertas para el CINJ y el equipo
 

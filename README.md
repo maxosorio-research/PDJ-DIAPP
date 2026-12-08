@@ -4,11 +4,10 @@ Prototipo académico de revisión preventiva de certificaciones judiciales del C
 
 ## Uso rápido (Windows)
 
-Requisitos: Python 3.14 y, para el análisis semántico, Ollama con el modelo `qwen2.5:7b-instruct`.
+Requisitos: Python 3.14 y, para el análisis semántico, Ollama con el modelo `qwen2.5:7b-instruct`. El script de instalación crea el entorno con las versiones exactas de `requirements-lock.txt`, comprueba el catálogo y corre las pruebas.
 
 ```powershell
-python -m venv .venv
-.\.venv\Scripts\python -m pip install -r requirements.txt
+powershell -ExecutionPolicy Bypass -File scripts\Instalar.ps1
 .\.venv\Scripts\python -m revisaia importar datos_ejemplo\Muestra_sintetica.xlsx
 .\.venv\Scripts\python -m revisaia importar datos_ejemplo\Muestra_reglas.xlsx
 .\.venv\Scripts\python -m revisaia ia
@@ -16,6 +15,7 @@ python -m venv .venv
 .\.venv\Scripts\python -m revisaia evaluar datos_ejemplo\Muestra_reglas.xlsx
 .\.venv\Scripts\python -m revisaia reglas
 .\.venv\Scripts\python -m revisaia reporte
+.\.venv\Scripts\python -m revisaia catalogo
 ```
 
 El dashboard se abre con `Abrir_RevisaIA.cmd`. Las pruebas se ejecutan con `.\.venv\Scripts\python -m unittest`. El detalle está en [docs/USO.md](docs/USO.md).
@@ -34,14 +34,15 @@ Las variables pueden definirse en Windows o en un archivo `.env` (vea [.env.exam
 |---|---|
 | `revisaia/` | Ingesta, seudonimización, almacenamiento, análisis con IA, taxonomía, evaluación, reportes y línea de comandos |
 | `revisaia/reglas/` | Motor de reglas y una implementación por regla |
-| `config/reglas.toml` | Catálogo de reglas: versión, método, severidad, parámetros y criterio para la IA |
+| `config/reglas.toml` | Catálogo de reglas: versión, método, severidad, parámetros, criterio para la IA y orientación |
 | `config/taxonomia.toml` | Tipos de error de la base de calidad y las reglas que los detectan |
+| `docs/CATALOGO_REGLAS.md` | Catálogo legible, generado desde los dos archivos anteriores |
 | `revisaia/reportes/` | Reporte general en Excel y retroalimentación individual en HTML |
 | `app/dashboard.py` | Interfaz Streamlit: resumen, ingestas, bandeja, análisis, evaluación y reportes |
-| `scripts/` | Registro de la ingesta diaria en el Programador de tareas |
+| `scripts/` | Instalación del entorno y registro de la ingesta diaria en el Programador de tareas |
 | `datos_ejemplo/` | Muestras sintéticas (4 y 13 columnas) con sus generadores y respuestas esperadas, y un ejemplo de los reportes |
 | `tests/` | Pruebas automáticas con datos sintéticos |
-| `docs/` | [Uso](docs/USO.md), [arquitectura](docs/ARQUITECTURA.md) y [plan de desarrollo](docs/PLAN_PROGRAMA.md) |
+| `docs/` | [Uso](docs/USO.md), [arquitectura](docs/ARQUITECTURA.md), [catálogo de reglas](docs/CATALOGO_REGLAS.md) y [plan de desarrollo](docs/PLAN_PROGRAMA.md) |
 
 ## Datos
 
